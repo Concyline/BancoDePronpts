@@ -1,0 +1,29 @@
+{
+  "name": "banco-de-prompts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Base para um banco de prompts com Bun, TypeScript e deploy na Vercel.",
+  "scripts": {
+    "dev": "bun --watch src/server.ts -- --dev",
+    "build": "bun run scripts/build.ts",
+    "db:migrate": "bun run scripts/migrate.ts",
+    "db:backfill": "bun run scripts/backfill-fingerprints.ts",
+    "design:contrast": "bun run scripts/check-contrast.ts",
+    "design:audit": "bun run scripts/audit-ui.ts",
+    "start": "bun run build && bun src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@opencode/plugin": "^2.4.2",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  }
+}

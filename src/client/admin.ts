@@ -1,0 +1,398 @@
+import {
+  apiRequest,
+  confirmAction,
+  formatDate,
+  queryElement,
+  setupColorControls,
+  setupReveal,
+  setupTheme,
+  showToast,
+  type AuditEntry,
+  type Prompt,
+  type PromptStats,
+} from "./shared";
+import { nextTrashPurgeAt } from "../prompts/retention";
+
+setupTheme(queryElement<HTMLButtonElement>("#admin-theme-toggle"), "banco-de-prompts:tema-admin");
+setupColorControls();
+setupReveal();
+
+const adminHeader = queryElement<HTMLElement>(".site-header");
+let adminLastScrollY = window.scrollY;
+let adminScrollTicking = false;
+window.addEventListener(
+  "scroll",
+  () => {
+    if (adminScrollTicking) return;
+    adminScrollTicking = true;
+    requestAnimationFrame(() => {
+      const current = window.scrollY;
+      if (current <= 10) adminHeader.classList.remove("is-hidden");
+      else if (current > adminLastScrollY && current > 80) adminHeader.classList.add("is-hidden");
+      else if (current < adminLastScrollY) adminHeader.classList.remove("is-hidden");
+      adminLastScrollY = current;
+      adminScrollTicking = false;
+    });
+  },
+  { passive: true },
+);
+
+const STORAGE_KEY = "banco-de-prompts:admin-session";
+const gate = queryElement<HTMLElement>("#admin-gate");
+const content = queryElement<HTMLElement>("#admin-content");
+const loginForm = queryElement<HTMLFormElement>("#admin-login-form");
+const loginButton = queryElement<HTMLButtonElement>("#admin-login-button");
+const loginError = queryElement<HTMLElement>("#admin-login-error");
+const keyInput = queryElement<HTMLInputElement>("#admin-key");
+const list = queryElement<HTMLElement>("#admin-list");
+const feedback = queryElement<HTMLElement>("#admin-feedback");
+const searchInput = queryElement<HTMLInputElement>("#admin-search");
+const auditList = queryElement<HTMLElement>("#audit-list");
+const toast = queryElement<HTMLElement>("#admin-toast");
+const adminLoadMore = queryElement<HTMLButtonElement>("#admin-load-more");
+
+let adminKey = "";
+let status: "trashed" | "active" = "trashed";
+let items: Prompt[] = [];
+let nextCursor: string | null = null;
+let loading = false;
+let pendingReload = false;
+let requestSequence = 0;
+let auditSequence = 0;
+
+function element<T extends HTMLElement>(tag: T["tagName"], className?: string, text?: string): T {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node as T;
+}
+
+function readStoredKey(): string {
+  try {
+    return window.sessionStorage.getItem(STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function storeKey(value: string): void {
+  try {
+    if (value) window.sessionStorage.setItem(STORAGE_KEY, value);
+    else window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Sem sessionStorage, a chave permanece apenas em memória.
+  }
+}
+
+function showGate(message = ""): void {
+  adminKey = "";
+  storeKey("");
+  gate.hidden = false;
+  content.hidden = true;
+  loginError.textContent = message;
+  loginError.hidden = !message;
+  keyInput.value = "";
+  if (message) queryElement<HTMLElement>("#admin-login-error").focus({ preventScroll: true });
+  else queryElement<HTMLElement>("#gate-title").focus({ preventScroll: true });
+}
+
+function showPanel(): void {
+  gate.hidden = true;
+  content.hidden = false;
+  loginError.hidden = true;
+  queryElement<HTMLElement>("#admin-title").focus({ preventScroll: true });
+  void Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
+}
+
+async function authenticate(key: string): Promise<void> {
+  await apiRequest<PromptStats>("/api/admin/summary", { adminKey: key });
+  adminKey = key;
+  storeKey(key);
+  showPanel();
+}
+
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!loginForm.reportValidity()) return;
+  loginButton.disabled = true;
+  loginButton.textContent = "Verificando…";
+  loginError.hidden = true;
+  try {
+    await authenticate(keyInput.value.trim());
+  } catch (error) {
+    showGate(error instanceof Error ? error.message : "Não foi possível acessar.");
+  } finally {
+    loginButton.disabled = false;
+    loginButton.textContent = "Acessar painel";
+  }
+});
+
+queryElement<HTMLButtonElement>("#admin-logout").addEventListener("click", () => {
+  showGate();
+  showToast(toast, "Sessão administrativa encerrada.");
+});
+
+async function adminRequest<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (!adminKey) throw new Error("Sessão administrativa expirou.");
+  try {
+    return await apiRequest<T>(path, { ...options, adminKey });
+  } catch (error) {
+    if (error instanceof Error && error.message === "Chave administrativa inválida.") showGate(error.message);
+    throw error;
+  }
+}
+
+function renderPrompt(prompt: Prompt): HTMLElement {
+  const card = element<HTMLElement>("article", "admin-prompt");
+  const main = element<HTMLElement>("div");
+  main.append(
+    element<HTMLElement>("h3", undefined, prompt.title),
+    element<HTMLElement>("p", undefined, prompt.description || prompt.content),
+  );
+  const meta = element<HTMLElement>("div", "admin-prompt-meta");
+  meta.append(
+    element<HTMLSpanElement>("span", undefined, prompt.category),
+    element<HTMLSpanElement>(
+      "span",
+      undefined,
+      prompt.deletedAt !== null ? `Excluído em ${formatDate(prompt.deletedAt)}` : `Criado em ${formatDate(prompt.createdAt)}`,
+    ),
+  );
+  if (status === "trashed" && prompt.deletedAt !== null) {
+    meta.append(
+      element<HTMLSpanElement>(
+        "span",
+        "admin-prompt-expiry",
+        `Exclusão automática prevista para ${formatDate(nextTrashPurgeAt(prompt.deletedAt))}`,
+      ),
+    );
+  }
+  main.append(meta);
+
+  const actions = element<HTMLElement>("div", "admin-prompt-actions");
+  if (status === "trashed") {
+    const restore = element<HTMLButtonElement>("button", "action-button", "Restaurar");
+    restore.type = "button";
+    restore.setAttribute("aria-label", `Restaurar prompt ${prompt.title}`);
+    restore.addEventListener("click", () => void restorePrompt(prompt, restore));
+
+    const purge = element<HTMLButtonElement>("button", "action-button action-danger", "Excluir definitivamente");
+    purge.type = "button";
+    purge.setAttribute("aria-label", `Excluir definitivamente prompt ${prompt.title}`);
+    purge.addEventListener("click", () => void purgePrompt(prompt, purge));
+    actions.append(restore, purge);
+  } else {
+    actions.append(element<HTMLSpanElement>("span", "category-badge", "Ativo"));
+  }
+
+  card.append(main, actions);
+  return card;
+}
+
+function renderLoading(): void {
+  list.replaceChildren();
+  for (let index = 0; index < 3; index++) {
+    list.append(element<HTMLElement>("div", "skeleton-card"));
+  }
+}
+
+function renderError(message: string): void {
+  list.replaceChildren();
+  const state = element<HTMLElement>("div", "error-state");
+  state.append(
+    element<HTMLElement>("h3", undefined, "Não foi possível carregar"),
+    element<HTMLElement>("p", undefined, message),
+  );
+  const retry = element<HTMLButtonElement>("button", "button button-secondary", "Tentar novamente");
+  retry.type = "button";
+  retry.addEventListener("click", async () => {
+    await loadPrompts(true);
+    feedback.focus({ preventScroll: true });
+  });
+  state.append(retry);
+  list.append(state);
+}
+
+function renderItems(): void {
+  list.replaceChildren();
+  if (items.length === 0) {
+    const empty = element<HTMLElement>("div", "empty-state");
+    empty.append(
+      element<HTMLElement>("h3", undefined, status === "trashed" ? "Lixeira vazia" : "Nenhum prompt ativo"),
+      element<HTMLElement>("p", undefined, status === "trashed" ? "Não há exclusões aguardando revisão." : "Cadastre um prompt na biblioteca pública."),
+    );
+    list.append(empty);
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  items.forEach((prompt) => fragment.append(renderPrompt(prompt)));
+  list.append(fragment);
+}
+
+async function loadPrompts(reset = true): Promise<void> {
+  const sequence = ++requestSequence;
+  if (loading) {
+    pendingReload = true;
+    return;
+  }
+  loading = true;
+  adminLoadMore.disabled = true;
+  list.setAttribute("aria-busy", "true");
+  feedback.textContent = "Carregando…";
+  if (reset) {
+    items = [];
+    nextCursor = null;
+    adminLoadMore.hidden = true;
+    renderLoading();
+  }
+  const params = new URLSearchParams({ status, limit: "50" });
+  if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
+  if (!reset && nextCursor) params.set("cursor", nextCursor);
+  try {
+    const result = await adminRequest<{ items: Prompt[]; nextCursor: string | null }>(
+      `/api/admin/prompts?${params.toString()}`,
+    );
+    if (sequence !== requestSequence) return;
+    const previousIds = new Set(items.map((item) => item.id));
+    const additions = reset ? result.items : result.items.filter((item) => !previousIds.has(item.id));
+    items = [...new Map([...items, ...additions].map((item) => [item.id, item])).values()];
+    nextCursor = result.nextCursor;
+    renderItems();
+    adminLoadMore.hidden = !nextCursor;
+    feedback.textContent = `${items.length} prompt(s) ${status === "trashed" ? "na lixeira" : "ativo(s)"}.`;
+  } catch (error) {
+    if (sequence !== requestSequence) return;
+    const message = error instanceof Error ? error.message : "Falha ao carregar.";
+    feedback.textContent = message;
+    adminLoadMore.hidden = true;
+    renderError(message);
+    feedback.focus({ preventScroll: true });
+  } finally {
+    loading = false;
+    adminLoadMore.disabled = false;
+    list.setAttribute("aria-busy", "false");
+    if (pendingReload) {
+      pendingReload = false;
+      void loadPrompts(true);
+    }
+  }
+}
+
+async function loadStats(): Promise<void> {
+  try {
+    const stats = await adminRequest<PromptStats>("/api/admin/summary");
+    queryElement<HTMLElement>("#trash-count").textContent = String(stats.trashed);
+    queryElement<HTMLElement>("#active-count").textContent = String(stats.active);
+    queryElement<HTMLElement>("#last-action").textContent = stats.lastActionAt
+      ? formatDate(stats.lastActionAt)
+      : "Nenhuma";
+  } catch {
+    // A mensagem de erro da listagem já é exibida.
+  }
+}
+
+const actionLabels: Record<AuditEntry["action"], string> = {
+  create: "cadastro",
+  update: "edição",
+  soft_delete: "exclusão lógica",
+  restore: "restauração",
+  permanent_delete: "exclusão definitiva",
+};
+
+async function loadAudit(): Promise<void> {
+  const sequence = ++auditSequence;
+  try {
+    const result = await adminRequest<{ items: AuditEntry[] }>("/api/admin/audit?limit=12");
+    if (sequence !== auditSequence) return;
+    auditList.replaceChildren();
+    if (result.items.length === 0) {
+      auditList.append(element<HTMLElement>("p", "library-feedback", "Nenhuma atividade registrada."));
+      return;
+    }
+    result.items.forEach((entry) => {
+      const row = element<HTMLElement>("div", "audit-item");
+      const title = typeof entry.details.title === "string" ? entry.details.title : entry.promptId;
+      const actorLabel = entry.actor === "system"
+        ? "sistema"
+        : entry.actor === "admin"
+          ? "admin"
+          : "público";
+      row.append(
+        element<HTMLSpanElement>("span", "audit-action", actionLabels[entry.action]),
+        element<HTMLSpanElement>("span", "audit-detail", `${title} · ${actorLabel}`),
+        element<HTMLTimeElement>("time", "audit-time", formatDate(entry.createdAt)),
+      );
+      row.querySelector("time")?.setAttribute("datetime", new Date(entry.createdAt).toISOString());
+      auditList.append(row);
+    });
+  } catch {
+    if (sequence !== auditSequence) return;
+    auditList.replaceChildren(element<HTMLElement>("p", "library-feedback", "Não foi possível carregar a auditoria."));
+  }
+}
+
+async function restorePrompt(prompt: Prompt, button: HTMLButtonElement): Promise<void> {
+  button.disabled = true;
+  try {
+    await adminRequest(`/api/admin/prompts/${encodeURIComponent(prompt.id)}/restore`, { method: "POST" });
+    showToast(toast, "Prompt restaurado.");
+    await Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
+    feedback.focus({ preventScroll: true });
+  } catch (error) {
+    showToast(toast, error instanceof Error ? error.message : "Falha ao restaurar.", "error");
+    button.disabled = false;
+  }
+}
+
+async function purgePrompt(prompt: Prompt, button: HTMLButtonElement): Promise<void> {
+  const confirmed = await confirmAction({
+    title: "Excluir prompt definitivamente?",
+    message: `“${prompt.title}” será removido do acervo permanentemente. Esta ação não pode ser desfeita.`,
+    confirmLabel: "Excluir definitivamente",
+    requireText: "EXCLUIR",
+    tone: "danger",
+  });
+  if (!confirmed) return;
+  button.disabled = true;
+  try {
+    await adminRequest(`/api/admin/prompts/${encodeURIComponent(prompt.id)}`, { method: "DELETE" });
+    showToast(toast, "Prompt excluído definitivamente.");
+    await Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
+    feedback.focus({ preventScroll: true });
+  } catch (error) {
+    showToast(toast, error instanceof Error ? error.message : "Falha ao excluir.", "error");
+    button.disabled = false;
+  }
+}
+
+document.querySelectorAll<HTMLButtonElement>(".admin-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    status = tab.dataset.status === "active" ? "active" : "trashed";
+    document.querySelectorAll(".admin-tab").forEach((item) => {
+      const selected = item === tab;
+      item.classList.toggle("is-active", selected);
+      item.setAttribute("aria-pressed", String(selected));
+    });
+    void loadPrompts(true);
+  });
+});
+
+adminLoadMore.addEventListener("click", async () => {
+  if (loading || adminLoadMore.disabled) return;
+  await loadPrompts(false);
+  feedback.focus({ preventScroll: true });
+});
+
+let searchTimeout = 0;
+searchInput.addEventListener("input", () => {
+  window.clearTimeout(searchTimeout);
+  searchTimeout = window.setTimeout(() => void loadPrompts(true), 250);
+});
+queryElement<HTMLButtonElement>("#refresh-audit").addEventListener("click", () => void loadAudit());
+
+const storedKey = readStoredKey();
+if (storedKey) {
+  void authenticate(storedKey).catch((error: unknown) => {
+    showGate(error instanceof Error ? error.message : "Sessão inválida.");
+  });
+}

@@ -1,0 +1,148 @@
+---
+type: guide
+title: "Arquitetura e organização"
+description: "Componentes, API, persistência e fluxo de execução do Banco de Prompts."
+status: "active"
+created: "2026-11-27"
+updated: "2026-12-01"
+---
+
+# Arquitetura e organização
+
+## Visão geral
+
+O projeto separa quatro responsabilidades:
+
+- **Interface pública:** HTML e CSS em `public/`.
+- **Cliente:** biblioteca, cadastro e painel em TypeScript.
+- **API:** rotas públicas e administrativas em `src/api.ts`.
+- **Persistência:** repositório Turso em `src/prompts/turso.ts`.
+
+Não há framework de interface nem ORM. O cliente é compilado para JavaScript monolítico por página.
+
+## Fluxo em desenvolvimento
+
+```text
+Navegador
+  → Bun em :3000
+    → / ou /admin       → HTML público
+    → /main.js          → bundle de src/client/main.ts
+    → /admin.js         → bundle de src/client/admin.ts
+    → /api/*            → createApiHandler
+    → Turso             → libSQL
+```
+
+O Bun agrupa os imports do cliente em desenvolvimento e produção. O mesmo roteador de API é usado no servidor local e na Vercel.
+
+## Fluxo em produção
+
+```text
+scripts/build.ts
+  → limpa dist/
+  → copia public/ para dist/
+  → compila main.ts e admin.ts
+
+Vercel
+  → dist/                 → front-end estático
+  → api/index.ts          → função Node.js
+  → src/api.ts            → rotas compartilhadas
+  → Turso                 → dados
+```
+
+A configuração está no [ADR-003](decisoes/003-api-vercel-turso.md).
+
+## Rotas públicas
+
+| Método | Rota | Finalidade |
+| --- | --- | --- |
+| GET | `/api/prompts` | Listar prompts ativos com busca e cursor |
+| GET | `/api/prompts/summary` | Totais públicos do acervo |
+| POST | `/api/prompts/search` | Pesquisa semântica com Jev |
+| POST | `/api/prompts/check-duplicate` | Verificar duplicidade exata e semântica |
+| POST | `/api/prompts` | Cadastrar prompt após validação |
+| GET | `/api/prompts/:id` | Consultar prompt ativo |
+| PATCH | `/api/prompts/:id` | Editar prompt ativo com checagem de duplicidade |
+| DELETE | `/api/prompts/:id` | Soft delete |
+| GET | `/api/health` | Saúde da API |
+
+## Rotas administrativas
+
+Todas exigem `Authorization: Bearer <ADMIN_KEY>`.
+
+| Método | Rota | Finalidade |
+| --- | --- | --- |
+| GET | `/api/admin/summary` | Totais e última atividade |
+| GET | `/api/admin/prompts?status=` | Listar ativos, lixeira ou todos |
+| POST | `/api/admin/prompts/:id/restore` | Restaurar prompt |
+| DELETE | `/api/admin/prompts/:id` | Exclusão definitiva |
+| GET | `/api/admin/audit` | Trilha de auditoria |
+
+A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
+
+## Rota operacional
+
+| Método | Rota | Finalidade |
+| --- | --- | --- |
+| GET | `/api/cron/purge-trash` | Apagar itens da lixeira vencidos; exige `Authorization: Bearer <CRON_SECRET>` |
+
+## Interface
+
+### Biblioteca pública
+
+`public/index.html` e `src/client/main.ts` concentram:
+
+- Busca semântica com Jev e fallback textual.
+- Listagem paginada por cursor com deduplicação por ID no cliente.
+- Cadastro com validação.
+- Edição de prompts ativos em modal, com checagem de duplicidade.
+- Tags automáticas geradas por DeepSeek.
+- Cópia do conteúdo.
+- Soft delete com confirmação.
+- Estados de carregamento, vazio e erro.
+- Tema claro/escuro e navegação responsiva.
+
+### Painel administrativo
+
+`public/admin.html`, `public/admin.css` e `src/client/admin.ts` concentram:
+
+- Autenticação por chave administrativa.
+- Chave preservada apenas no `sessionStorage`.
+- Lixeira e lista de ativos.
+- Restauração.
+- Exclusão definitiva com modal customizado e confirmação textual.
+- Indicadores e auditoria recente.
+
+Os dados renderizados usam `textContent`, evitando injeção de HTML.
+
+## Persistência
+
+O schema está em `migrations/001_create_prompts.sql`. A tabela `prompts` usa `deleted_at` para soft delete. A tabela `prompt_audit` registra cadastro, exclusão lógica, restauração e exclusão definitiva, inclusive por retenção automática.
+
+O repositório usa SQL parametrizado. A credencial do Turso nunca chega ao navegador.
+
+A edição preserva ID e data de criação, atualiza a impressão digital, regenera tags e registra auditoria. A validação de duplicidade exclui o próprio prompt da comparação. O fluxo está detalhado no [guia de duplicidade](09-validacao-duplicidade.md). As tags são geradas por DeepSeek V4.1 Flash 1017 conforme o [guia de tags](10-tags-automaticas.md).
+
+## Segurança aplicada
+
+- Validação de título, descrição, conteúdo, categoria e tags.
+- Limite de corpo JSON e de paginação.
+- Comparação da chave administrativa com `timingSafeEqual`.
+- Respostas administrativas sem cache.
+- Credenciais apenas em variáveis de ambiente.
+- A edição na biblioteca é pública e registrada na auditoria.
+- Exclusão definitiva restrita a administradores.
+- Expurgo automático protegido por `CRON_SECRET`.
+- Confirmação adicional na interface para exclusão permanente.
+- Cabeçalhos de segurança no front-end.
+
+## Limites conhecidos
+
+- Exclusão pública é irrestrita por ID, conforme decisão do produto.
+- Não há autenticação de usuários.
+- Não há edição de prompts.
+- Não há rate limit persistente na aplicação.
+- A proteção de deployment da Vercel foi desativada; o acesso público está liberado.
+
+## Evolução previsível
+
+Rate limiting, moderação, alertas de exclusão em massa, edição e versionamento devem ser avaliados antes de ampliar o uso público.

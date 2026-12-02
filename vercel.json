@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "bun install --frozen-lockfile",
+  "buildCommand": "bun run build",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 15
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/purge-trash",
+      "schedule": "0 3 * * *"
+    }
+  ],
+  "rewrites": [
+    { "source": "/api/cron/purge-trash", "destination": "/api/index?path=cron/purge-trash" },
+    { "source": "/api/:path*", "destination": "/api/index" },
+    { "source": "/admin", "destination": "/admin.html" }
+  ]
+}

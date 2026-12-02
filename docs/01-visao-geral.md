@@ -1,0 +1,61 @@
+---
+type: guide
+title: "Visão geral e escopo"
+description: "Objetivos, público, limites e critérios da versão com CRUD e lixeira."
+status: "active"
+created: "2026-11-27"
+updated: "2026-11-27"
+---
+
+# Visão geral e escopo
+
+## Problema
+
+Prompts costumam ficar dispersos em documentos, mensagens e ferramentas diferentes. Sem um local organizado, torna-se difícil encontrar, manter e reutilizar esse conhecimento.
+
+## Objetivo
+
+Oferecer uma biblioteca aberta para cadastrar, consultar e excluir prompts, com exclusão reversível e administração protegida.
+
+## Entrega atual
+
+1. Página inicial responsiva e acessível.
+2. Temas claro e escuro.
+3. Biblioteca pública com pesquisa semântica e paginação.
+4. Cadastro de prompts com validação de duplicidade exata e semântica.
+5. Tags automáticas geradas por DeepSeek V4.1 Flash 1017.
+6. Cópia e exclusão lógica de prompts.
+7. Persistência no Turso.
+8. Painel administrativo com lixeira, restauração e exclusão definitiva.
+9. Trilha de auditoria.
+10. Servidor Bun, API Vercel, build e testes.
+11. Documentação OKF.
+
+## Fora de escopo
+
+- Login e contas de usuários.
+- Edição de prompts.
+- Versionamento de conteúdo.
+- Moderação automática.
+- Rate limit persistente.
+- Importação e exportação.
+- Integração com modelos de inteligência artificial.
+
+## Público
+
+Qualquer visitante pode consultar, cadastrar e excluir prompts logicamente. O administrador usa uma chave separada para revisar a lixeira e executar exclusões definitivas.
+
+## Critérios de sucesso
+
+- `bun install` conclui sem erro.
+- `bun run dev` serve a página em `http://localhost:3000`.
+- `bun run typecheck` não aponta erros.
+- `bun test` aprova todos os testes.
+- `bun run build` gera os clientes e o front-end em `dist/`.
+- A migration pode ser aplicada no Turso.
+- O fluxo de cadastro, soft delete, restauração e exclusão definitiva funciona.
+- A API e o front-end são publicados juntos na Vercel.
+
+## Limite importante
+
+A exclusão pública é intencionalmente aberta. Isso permite que qualquer visitante apague um prompt logicamente. A lixeira reduz o risco de perda definitiva, mas não impede abuso; rate limiting e moderação são recomendações para a próxima etapa.

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    {
+      "action": "jev.decision",
+      "resource": "opencode-go/jev-1.14",
+      "effect": "ask"
+    }
+  ]
+}
