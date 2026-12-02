@@ -1,12 +1,46 @@
+# Dependências, build e cache
 node_modules/
 dist/
 .vercel/
+*.tsbuildinfo
+
+# Ambiente e credenciais (nunca versionar)
 .env
 .env.*
 !.env.example
-*.log
-.DS_Store
-Thumbs.db
+.env.*.local
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+token*.json
+
+# Banco de dados local
 *.db
 *.db-shm
 *.db-wal
+
+# Logs e relatórios gerados
+*.log
+logs/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Backups e artefatos locais
+.snapshot-*/
+*.bak
+*.orig
+*.tmp
+*~
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
