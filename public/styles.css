@@ -32,7 +32,7 @@
   --focus: #c3ccff;
   --focus-halo: rgba(195, 204, 255, 0.35);
   --header: #070b18;
-  --header-glass: rgba(7, 11, 24, 0.72);
+  --header-glass: rgba(7, 11, 24, 0.52);
   --shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
   --radius-sm: 12px;
   --radius-md: 18px;
@@ -74,7 +74,7 @@
   --focus: #22328d;
   --focus-halo: rgba(34, 50, 141, 0.35);
   --header: #f8f9fd;
-  --header-glass: rgba(248, 249, 253, 0.82);
+  --header-glass: rgba(248, 249, 253, 0.58);
   --shadow: 0 28px 80px rgba(43, 54, 96, 0.22);
 }
 
@@ -241,35 +241,58 @@ h3 {
 
 .site-header {
   position: fixed;
-  top: 12px;
+  top: 0;
   left: 0;
   right: 0;
   z-index: 50;
-  display: flex;
-  justify-content: center;
-  padding: 0 16px;
   transition: transform 300ms ease;
   will-change: transform;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03)), var(--header-glass);
+  backdrop-filter: blur(26px) saturate(170%) brightness(1.03);
+  -webkit-backdrop-filter: blur(26px) saturate(170%) brightness(1.03);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  opacity: 0.60;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+.site-header::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -10%;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.10), transparent);
+  transform: skewX(-18deg);
+  pointer-events: none;
 }
 
 .site-header.is-hidden {
-  transform: translateY(calc(-100% - 24px));
+  transform: translateY(-100%);
 }
 
 .header-inner {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   min-height: 80px;
-  gap: 20px;
-  width: min(100%, var(--container));
+  gap: 28px;
+  width: 100%;
+  max-width: var(--container);
+  margin: 0 auto;
   padding: 0 20px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  background: var(--header-glass);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.22);
 }
 
 .brand {
