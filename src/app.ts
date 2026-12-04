@@ -103,7 +103,8 @@ export function createHandler(options: AppOptions): (request: Request) => Promis
 
     let filePath: string;
     if (isClientEntry) {
-      filePath = join(import.meta.dir, "client", "main.ts");
+      const name = pathname === "/admin.js" ? "admin" : "main";
+      filePath = join(import.meta.dir, "client", `${name}.tsx`);
     } else {
       filePath = resolve(staticDirectory, `.${pathname}`);
       const isInsideStaticDirectory =

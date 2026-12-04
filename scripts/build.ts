@@ -11,8 +11,8 @@ await cp(publicDirectory, outputDirectory, { recursive: true });
 
 const result = await Bun.build({
   entrypoints: [
-    join(root, "src", "client", "main.ts"),
-    join(root, "src", "client", "admin.ts"),
+    join(root, "src", "client", "main.tsx"),
+    join(root, "src", "client", "admin.tsx"),
   ],
   outdir: outputDirectory,
   naming: "[name].js",

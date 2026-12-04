@@ -14,6 +14,9 @@ import {
   type SmartSearchResult,
 } from "./shared";
 
+export function initMain(): void {
+  if ((window as any).__mainInit) return;
+  (window as any).__mainInit = true;
 setupTheme(queryElement<HTMLButtonElement>("#theme-toggle"), "banco-de-prompts:tema");
 setupReveal();
 
@@ -1403,3 +1406,5 @@ setupColorControls();
 
 void loadSummary();
 void loadPrompts(true);
+
+}

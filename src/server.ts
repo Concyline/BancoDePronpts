@@ -11,8 +11,8 @@ const root = resolve(import.meta.dir, "..");
 const outputDirectory = join(root, "dist");
 const development = process.argv.includes("--dev") || !existsSync(join(outputDirectory, "index.html"));
 const clientEntries = {
-  main: join(root, "src", "client", "main.ts"),
-  admin: join(root, "src", "client", "admin.ts"),
+  main: join(root, "src", "client", "main.tsx"),
+  admin: join(root, "src", "client", "admin.tsx"),
 };
 const port = Number(process.env.PORT ?? 3000);
 

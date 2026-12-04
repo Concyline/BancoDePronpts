@@ -13,6 +13,9 @@ import {
 } from "./shared";
 import { nextTrashPurgeAt } from "../prompts/retention";
 
+export function initAdmin(): void {
+  if ((window as any).__adminInit) return;
+  (window as any).__adminInit = true;
 setupTheme(queryElement<HTMLButtonElement>("#admin-theme-toggle"), "banco-de-prompts:tema-admin");
 setupColorControls();
 setupReveal();
@@ -395,4 +398,6 @@ if (storedKey) {
   void authenticate(storedKey).catch((error: unknown) => {
     showGate(error instanceof Error ? error.message : "Sessão inválida.");
   });
+}
+
 }

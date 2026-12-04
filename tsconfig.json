@@ -5,6 +5,7 @@
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "types": ["bun"],
+    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -12,5 +13,5 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src/**/*.ts", "api/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", ".opencode/plugins/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "api/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", ".opencode/plugins/**/*.ts"]
 }
