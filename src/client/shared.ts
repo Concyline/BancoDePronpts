@@ -40,6 +40,7 @@ export interface DuplicateCheckResult {
 export interface SmartSearchResult {
   items: Prompt[];
   mode: "semantic" | "fallback";
+  matches: Array<{ id: string; score: number; source: "jev" | "lexical" }>;
 }
 
 export type ApiErrorPayload = {
@@ -401,6 +402,10 @@ export function setupColorControls(): void {
       "--warning-gradient",
       `linear-gradient(90deg, ${mix(accent, safeBackground, 0.75)}, ${mix(accent, safeBackground, 0.55)})`,
     );
+    root.style.setProperty(
+      "--success-gradient",
+      `linear-gradient(90deg, ${mix(accent, safeBackground, 0.85)}, ${mix(accent, safeBackground, 0.65)})`,
+    );
     textControl.value = safeText;
     backgroundControl.value = safeBackground;
     if (warning) {
@@ -439,6 +444,7 @@ export function setupColorControls(): void {
       "--on-danger",
       "--danger-gradient",
       "--warning-gradient",
+      "--success-gradient",
     ].forEach((token) => root.style.removeProperty(token));
     try {
       window.localStorage.removeItem(COLOR_STORAGE_KEY);

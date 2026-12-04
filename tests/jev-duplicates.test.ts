@@ -50,10 +50,12 @@ describe("cliente Jev para duplicidade", () => {
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-key");
     const body = JSON.parse(String(init?.body)) as {
       model: string;
-      questions: Record<string, { type: string }>;
+      questions: Record<string, { type: string; instructions: string }>;
     };
     expect(body.model).toBe("jev-1.14");
     expect(body.questions.candidate_1?.type).toBe("noul");
+    expect(body.questions.candidate_1?.instructions).toContain("[candidate_1]");
+    expect(body.questions.candidate_1?.instructions).toContain("Análise de implementação");
     expect(result.probabilities.candidate_1).toBe(0.91);
     expect(result.confidence.candidate_1).toBe(0.87);
   });

@@ -151,7 +151,15 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
           throw new ValidationError("A consulta deve ter entre 3 e 120 caracteres.");
         }
         const result = await options.smartSearch.search(query);
-        return json({ items: result.items, mode: result.mode });
+        return json({
+          items: result.items,
+          mode: result.mode,
+          matches: Object.values(result.relevance).map((match) => ({
+            id: match.id,
+            score: match.score,
+            source: match.source,
+          })),
+        });
       }
 
       if (path === "/api/prompts/check-duplicate") {

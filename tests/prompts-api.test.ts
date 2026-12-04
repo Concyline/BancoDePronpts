@@ -604,3 +604,55 @@ describe("painel administrativo", () => {
     expect(response.status).toBe(503);
   });
 });
+
+describe("pesquisa inteligente na API", () => {
+  test("devolve itens, modo e percentuais de aproximação", async () => {
+    const item = {
+      id: "prompt-java",
+      title: "Revisão de Java",
+      description: "Qualidade",
+      content: "Revise classes Java.",
+      category: "Engenharia",
+      tags: ["java"],
+      createdAt: 1,
+      updatedAt: 1,
+      deletedAt: null,
+    };
+    handler = createApiHandler({
+      repository: createTursoRepository({ url: "file::memory:", client: database }),
+      duplicateChecker: async () => ({
+        exact: [],
+        semantic: { available: false, threshold: 0.9, matches: [] },
+        hasConflicts: false,
+      }),
+      tagger: { async suggest() { return { tags: [], source: "fallback" }; } },
+      smartSearch: {
+        async search() {
+          return {
+            items: [item],
+            relevance: {
+              [item.id]: { id: item.id, score: 0.94, reason: "", source: "jev" },
+            },
+            mode: "semantic",
+          };
+        },
+      },
+      adminKey: "test-admin-key",
+    });
+
+    const response = await handler(
+      new Request("http://localhost/api/prompts/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "revisar código java" }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      items: [item],
+      mode: "semantic",
+      matches: [{ id: "prompt-java", score: 0.94, source: "jev" }],
+    });
+  });
+});

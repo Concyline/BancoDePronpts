@@ -3,10 +3,13 @@ import type { PromptRecord, PromptRepository } from "./types.js";
 export const JEV_SEARCH_URL = "https://opencode.ai/inference/go/systemone/v1/systemone";
 export const SEARCH_MIN_SCORE = 0.72;
 
+export type SearchMatchSource = "jev" | "lexical";
+
 export interface SearchMatch {
   id: string;
   score: number;
   reason: string;
+  source: SearchMatchSource;
 }
 
 export interface SmartSearchResult {
@@ -27,6 +30,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function describeCandidate(candidate: PromptRecord): string {
+  return [
+    `Título: ${candidate.title}`,
+    `Descrição: ${candidate.description || "—"}`,
+    `Categoria: ${candidate.category}`,
+    `Tags: ${candidate.tags.join(", ") || "—"}`,
+    `Conteúdo: ${candidate.content.slice(0, 800)}`,
+  ].join("\n");
+}
+
 function parseMatches(payload: unknown, candidates: PromptRecord[]): SearchMatch[] {
   if (!isRecord(payload) || !isRecord(payload.answers)) return [];
   const answers = payload.answers;
@@ -37,7 +50,7 @@ function parseMatches(payload: unknown, candidates: PromptRecord[]): SearchMatch
     const score = answer.noul;
     if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 1) return;
     if (score < SEARCH_MIN_SCORE) return;
-    matches.push({ id: candidate.id, score, reason: "" });
+    matches.push({ id: candidate.id, score, reason: "", source: "jev" });
   });
   return matches.sort((left, right) => right.score - left.score).slice(0, 20);
 }
@@ -50,16 +63,18 @@ export function createJevSearcher(options: {
   return {
     async search(query, candidates, signal) {
       if (!options.apiKey || candidates.length === 0) throw new Error("Jev não configurado.");
+      // Cada pergunta precisa identificar o candidato e a consulta. Sem isso o Jev avalia
+      // o estado como um todo e devolve a mesma nota para todos os candidatos.
       const questions = Object.fromEntries(
-        candidates.map((_candidate, index) => [
+        candidates.map((candidate, index) => [
           `candidate_${index + 1}`,
           {
             type: "noul",
             instructions:
-              "O prompt candidato é relevante para a consulta, considerando título, descrição, conteúdo, categoria e tags?",
+              `O candidato [candidate_${index + 1}] ("${candidate.title}") é relevante para a consulta "${query}"?`,
             criteria: {
-              true: "O candidato pode ajudar diretamente com a necessidade expressa na consulta.",
-              false: "O candidato trata de outro assunto ou não ajuda com a consulta.",
+              true: "Sim, esse candidato ajuda diretamente.",
+              false: "Não, esse candidato trata de outro assunto.",
             },
           },
         ]),
@@ -70,11 +85,7 @@ export function createJevSearcher(options: {
         "CANDIDATOS",
         ...candidates.flatMap((candidate, index) => [
           `[candidate_${index + 1}]`,
-          `Título: ${candidate.title}`,
-          `Descrição: ${candidate.description || "—"}`,
-          `Categoria: ${candidate.category}`,
-          `Tags: ${candidate.tags.join(", ") || "—"}`,
-          `Conteúdo: ${candidate.content.slice(0, 800)}`,
+          describeCandidate(candidate),
           "",
         ]),
       ].join("\n");
@@ -160,7 +171,7 @@ export function createSmartSearch(options: {
 
         // Correspondências diretas de título, descrição, conteúdo ou tag sempre entram.
         for (const item of strongLexicalItems) {
-          combined.set(item.id, { id: item.id, score: SEARCH_MIN_SCORE, reason: "" });
+          combined.set(item.id, { id: item.id, score: SEARCH_MIN_SCORE, reason: "", source: "lexical" });
         }
         // O Jev acrescenta relações semânticas e assume a ordenação quando há score maior.
         for (const match of matches) combined.set(match.id, match);

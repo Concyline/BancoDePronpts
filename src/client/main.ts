@@ -50,6 +50,7 @@ contentField.before(createMarkdownToolbar(contentField));
 editContentField.before(createMarkdownToolbar(editContentField));
 
 let prompts: Prompt[] = [];
+let relevance = new Map<string, { score: number; source: "jev" | "lexical" }>();
 let nextCursor: string | null = null;
 let loading = false;
 let pendingReload = false;
@@ -76,6 +77,37 @@ function emptyState(title: string, message: string, action = false): HTMLElement
   return state;
 }
 
+function relevanceBlock(prompt: Prompt, match: { score: number; source: "jev" | "lexical" }): HTMLElement {
+  const wrapper = element<HTMLElement>("div", "prompt-relevance");
+  const percentage = match.score * 100;
+  const rounded = Math.round(percentage);
+  wrapper.dataset.level = match.source === "lexical"
+    ? "text"
+    : percentage >= 90
+      ? "high"
+      : "medium";
+
+  const label = match.source === "lexical"
+    ? "Coincidência textual"
+    : `${rounded}% de aproximação`;
+  wrapper.append(element<HTMLElement>("span", "relevance-badge", label));
+
+  if (match.source !== "lexical") {
+    const meter = element<HTMLDivElement>("div", "relevance-meter");
+    meter.setAttribute("role", "progressbar");
+    meter.setAttribute("aria-label", `Aproximação de ${rounded}% para ${prompt.title}`);
+    meter.setAttribute("aria-valuemin", "0");
+    meter.setAttribute("aria-valuemax", "100");
+    meter.setAttribute("aria-valuenow", String(rounded));
+    const fill = element<HTMLSpanElement>("span", "relevance-meter-fill");
+    fill.style.width = `${percentage}%`;
+    meter.append(fill);
+    wrapper.append(meter);
+  }
+
+  return wrapper;
+}
+
 function renderPrompt(prompt: Prompt): HTMLElement {
   const card = element<HTMLElement>("article", "prompt-card");
   card.dataset.promptId = prompt.id;
@@ -90,6 +122,7 @@ function renderPrompt(prompt: Prompt): HTMLElement {
   const preview = element<HTMLElement>("p", "prompt-content-preview", prompt.content);
   const tags = element<HTMLUListElement>("ul", "tag-list");
   prompt.tags.forEach((tag) => tags.append(element<HTMLLIElement>("li", undefined, tag)));
+  const match = relevance.get(prompt.id);
 
   const footer = element<HTMLElement>("div", "prompt-card-footer");
   const promptDate = prompt.updatedAt > prompt.createdAt
@@ -127,7 +160,9 @@ function renderPrompt(prompt: Prompt): HTMLElement {
 
   actions.append(viewButton, copyButton, editButton, deleteButton);
   footer.append(actions);
-  card.append(header, description, preview, tags, footer);
+  card.append(header);
+  if (match) card.append(relevanceBlock(prompt, match));
+  card.append(description, preview, tags, footer);
   return card;
 }
 
@@ -782,6 +817,9 @@ async function loadPrompts(reset = false): Promise<void> {
       });
       if (sequence !== requestSequence) return;
       prompts = result.items;
+      relevance = new Map(
+        (result.matches ?? []).map((match) => [match.id, { score: match.score, source: match.source }]),
+      );
       nextCursor = null;
       renderPrompts();
       feedback.textContent = result.mode === "semantic"
@@ -800,6 +838,7 @@ async function loadPrompts(reset = false): Promise<void> {
     const previousIds = new Set(prompts.map((item) => item.id));
     const newItems = reset ? result.items : result.items.filter((item) => !previousIds.has(item.id));
     prompts = uniquePrompts(reset ? newItems : [...prompts, ...newItems]);
+    relevance = new Map();
     nextCursor = result.nextCursor;
     renderPrompts();
     feedback.textContent = `${prompts.length} prompt(s) exibido(s)${query ? ` para “${query}”` : ""}.`;
@@ -848,10 +887,6 @@ async function loadSummary(): Promise<void> {
 loadMoreButton.addEventListener("click", async () => {
   await loadPrompts(false);
   feedback.focus({ preventScroll: true });
-});
-queryElement<HTMLButtonElement>("#clear-filters").addEventListener("click", () => {
-  searchInput.value = "";
-  void loadPrompts(true);
 });
 
 let searchTimeout = 0;

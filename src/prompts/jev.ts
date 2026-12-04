@@ -49,17 +49,18 @@ export function createJevClient(options: {
       }
       if (candidates.length === 0) return { probabilities: {}, confidence: {} };
 
+      // A pergunta identifica o candidato e o prompt proposto. Sem isso o Jev avalia
+      // o estado como um todo e devolve a mesma probabilidade para todos os candidatos.
       const questionEntries = candidates.map((candidate, index) => [
         `candidate_${index + 1}`,
         {
           type: "noul",
           instructions:
-            "Estes dois prompts são duplicatas ou variações do mesmo template, mesmo que usem nomes de projetos, " +
-            "caminhos, links, palavras, ordem ou exemplos específicos diferentes? Avalie estrutura, objetivo, " +
-            "etapas e formato do resultado, não a identidade do projeto citado.",
+            `O candidato [candidate_${index + 1}] ("${candidate.title}") é duplicata ou variação do PROMPT PROPOSTO, ` +
+            "mesmo que usem nomes de projetos, caminhos, links, palavras, ordem ou exemplos específicos diferentes?",
           criteria: {
-            true: "Os prompts seguem substancialmente o mesmo roteiro e produziriam o mesmo tipo de resultado, mesmo com exemplos ou referências diferentes.",
-            false: "Os prompts têm objetivos, etapas, restrições ou formatos de resultado fundamentalmente diferentes.",
+            true: "Sim, o candidato segue substancialmente o mesmo roteiro do prompt proposto.",
+            false: "Não, o candidato tem objetivo, etapas ou formato de resultado diferentes do prompt proposto.",
           },
         },
       ] as const);

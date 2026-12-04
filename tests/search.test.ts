@@ -55,13 +55,32 @@ describe("pesquisa inteligente com Jev", () => {
     const body = JSON.parse(String(init?.body)) as {
       model: string;
       state: string;
-      questions: Record<string, { type: string }>;
+      questions: Record<string, { type: string; instructions: string }>;
     };
     expect(body.model).toBe("jev-1.14");
     expect(body.state).toContain("revisar código java");
     expect(body.state).toContain("java, revisão");
     expect(body.questions.candidate_1?.type).toBe("noul");
-    expect(result).toEqual([{ id: "java", score: 0.96, reason: "" }]);
+    expect(result).toEqual([{ id: "java", score: 0.96, reason: "", source: "jev" }]);
+  });
+
+  test("identifica o candidato e a consulta em cada pergunta", async () => {
+    let init: RequestInit | undefined;
+    const fetchImpl = async (_requestedUrl: RequestInfo | URL, requestedInit?: RequestInit) => {
+      init = requestedInit;
+      return Response.json({ answers: {} });
+    };
+    const searcher = createJevSearcher({ apiKey: "test-key", fetchImpl });
+
+    await searcher.search("revisar código java", candidates);
+
+    const body = JSON.parse(String(init?.body)) as {
+      questions: Record<string, { instructions: string }>;
+    };
+    expect(body.questions.candidate_1?.instructions).toContain("[candidate_1]");
+    expect(body.questions.candidate_1?.instructions).toContain("Revisão de Java");
+    expect(body.questions.candidate_1?.instructions).toContain("revisar código java");
+    expect(body.questions.candidate_2?.instructions).toContain("Documentação OKF");
   });
 
   test("não usa fallback quando o Jev responde sem matches", async () => {
@@ -96,6 +115,7 @@ describe("pesquisa inteligente com Jev", () => {
     expect(result.mode).toBe("semantic");
     expect(result.items).toEqual([candidates[0]!]);
     expect(result.relevance.java?.score).toBe(SEARCH_MIN_SCORE);
+    expect(result.relevance.java?.source).toBe("lexical");
   });
 
   test("extrai palavras significativas da frase de busca", async () => {
