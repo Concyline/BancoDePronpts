@@ -1340,11 +1340,13 @@ h3 {
 }
 
 .relevance-meter {
-  height: 8px;
+  display: flex;
+  height: 10px;
   flex: 1;
   overflow: hidden;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface-hover);
+  background: var(--surface);
 }
 
 .relevance-meter-fill {
@@ -1352,6 +1354,17 @@ h3 {
   height: 100%;
   border-radius: inherit;
   transition: width 450ms ease;
+}
+
+.relevance-meter-missing {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--surface-hover) 0 4px,
+    var(--border) 4px 6px
+  );
+  box-shadow: inset 1px 0 0 var(--border-strong);
 }
 
 .prompt-relevance[data-level="high"] .relevance-meter-fill {
@@ -2162,6 +2175,7 @@ button, input, textarea, select { font: inherit; font-size: 1rem; }
   .hero h1 span { background: none; color: ButtonText; -webkit-text-fill-color: ButtonText; }
   .similarity-meter-fill { background: Highlight; forced-color-adjust: none; }
   .relevance-meter-fill { background: Highlight; forced-color-adjust: none; }
+  .relevance-meter-missing { background: Canvas; border-left: 1px solid CanvasText; forced-color-adjust: none; }
   .status-dot, .roadmap-marker, .window-dots span, .window-dots span:first-child, .window-dots span:nth-child(2), .window-dots span:nth-child(3) { background: ButtonText; box-shadow: none; forced-color-adjust: none; }
   .preview-glow { display: none; }
 }

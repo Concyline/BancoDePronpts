@@ -93,15 +93,25 @@ function relevanceBlock(prompt: Prompt, match: { score: number; source: "jev" | 
   wrapper.append(element<HTMLElement>("span", "relevance-badge", label));
 
   if (match.source !== "lexical") {
+    const remaining = 100 - rounded;
+    const remainingAria = remaining === 0
+      ? "100% alcançado"
+      : remaining === 1
+        ? "Falta 1% para 100%"
+        : `Faltam ${remaining}% para 100%`;
     const meter = element<HTMLDivElement>("div", "relevance-meter");
     meter.setAttribute("role", "progressbar");
-    meter.setAttribute("aria-label", `Aproximação de ${rounded}% para ${prompt.title}`);
+    meter.setAttribute("aria-label", `Aproximação de ${rounded}% para ${prompt.title}. ${remainingAria}.`);
     meter.setAttribute("aria-valuemin", "0");
     meter.setAttribute("aria-valuemax", "100");
     meter.setAttribute("aria-valuenow", String(rounded));
     const fill = element<HTMLSpanElement>("span", "relevance-meter-fill");
     fill.style.width = `${percentage}%`;
-    meter.append(fill);
+    fill.setAttribute("aria-hidden", "true");
+    const missing = element<HTMLSpanElement>("span", "relevance-meter-missing");
+    missing.style.width = `${100 - percentage}%`;
+    missing.setAttribute("aria-hidden", "true");
+    meter.append(fill, missing);
     wrapper.append(meter);
   }
 
@@ -161,7 +171,7 @@ function renderPrompt(prompt: Prompt): HTMLElement {
   actions.append(viewButton, copyButton, editButton, deleteButton);
   footer.append(actions);
   card.append(header);
-  if (match) card.append(relevanceBlock(prompt, match));
+  if (match?.source === "jev") card.append(relevanceBlock(prompt, match));
   card.append(description, preview, tags, footer);
   return card;
 }

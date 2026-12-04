@@ -4,7 +4,7 @@ title: "Pesquisa inteligente com Jev"
 description: "Busca semântica de prompts por significado usando Jev 1.14."
 status: "active"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-12-04"
 ---
 
 # Pesquisa inteligente com Jev
@@ -26,29 +26,46 @@ Encontrar prompts pelo significado da consulta, sem exigir que o visitante use e
 1. O visitante digita pelo menos três caracteres.
 2. A API seleciona até 30 candidatos ativos por correspondência textual e registros recentes.
 3. O Jev recebe a consulta e os candidatos.
-4. Cada candidato recebe uma pergunta `noul` sobre relevância.
+4. Cada candidato recebe uma pergunta `noul` que identifica o candidato (`[candidate_N]`, título) e repete a consulta.
 5. A consulta é dividida em palavras significativas, ignorando termos como “preciso”, “de”, “um” e “prompt”.
 6. Correspondências diretas em título, descrição, categoria ou tags entram garantidamente, mesmo quando o Jev é conservador.
 7. Menções apenas no corpo dependem da aprovação semântica do Jev para evitar falsos positivos.
-6. O Jev acrescenta relações semânticas e ordena os resultados acima de `0.72`.
-8. A interface exibe no máximo 20 resultados, sem percentuais e já ordenados do mais relevante para o menos relevante.
+8. O Jev acrescenta relações semânticas e ordena os resultados acima de `0.72`.
+9. A interface exibe no máximo 20 resultados, já ordenados do mais relevante para o menos relevante.
 
 A rota é `POST /api/prompts/search`.
+
+## Por que cada pergunta nomeia o candidato
+
+Sem a identificação do candidato na pergunta, o Jev avalia o estado como um todo e devolve a mesma nota para todos os candidatos (`0.65`, `0.65`, `0.65`), o que transforma o corte de `0.72` em um gate global: ou tudo passa, ou nada passa. Nomeando o candidato e a consulta na pergunta, o Jev passa a distinguir cada candidato (`0.98` para o relevante, `0.07` para os demais) com o mesmo custo de tokens.
 
 ## Resposta
 
 ```json
 {
   "items": [],
-  "mode": "semantic"
+  "mode": "semantic",
+  "matches": [
+    { "id": "abc", "score": 0.94, "source": "jev" }
+  ]
 }
 ```
 
-A probabilidade é usada apenas internamente para filtrar e ordenar. A interface não exibe percentuais nem explicações geradas.
+`matches` traz a nota de cada resultado exibido. `source` distingue a aprovação semântica (`jev`) da entrada por correspondência textual (`lexical`), preservada mesmo sem aprovação do Jev.
+
+## Exibição na interface
+
+Cada resultado da pesquisa mostra o percentual de aproximação e uma barra de progresso, com cores do design system:
+
+- A partir de `90%`: selo e barra em `--success-text` e `--success-gradient`.
+- De `72%` a `89%`: selo e barra em `--warning-text` e `--warning-gradient`.
+- Entrada por correspondência textual: sem selo nem barra; o prompt aparece apenas na listagem.
+
+O selo é textual, então a informação não depende apenas da cor: o texto distingue aprovação semântica de correspondência lexical.
 
 ## Fallback
 
-Se o Jev estiver indisponível, a API repete a busca textual no Turso, considerando também as tags. Nesse caso, `mode` será `fallback` e a interface informará a limitação.
+Se o Jev estiver indisponível, a API repete a busca textual no Turso, considerando também as tags. Nesse caso, `mode` será `fallback`, `matches` virá vazio e a interface informará a limitação.
 
 ## Por que Jev
 
@@ -56,7 +73,17 @@ O Jev é especializado em decisões tipadas e probabilidades. Para pesquisa, ess
 
 ## Validação
 
-A consulta `preciso de um prompt para programador` retornou “Programador Android” em primeiro. A consulta `android` retornou os prompts com correspondência no título ou tags. A consulta `preciso de um prompt pra design` não retornou prompts quando nenhum era diretamente relacionado. A extração de palavras e a combinação entre correspondência direta e semântica evitam falsos vazios e falsos positivos.
+Executada contra o acervo real, com o Jev respondendo e o Chromium verificando a interface:
+
+| Consulta | Resultado com a pergunta por candidato |
+| --- | --- |
+| `me ajude com a docum` | “Documentação inicial de projetos” com `94%` |
+| `programador android` | “Programador Android” com `98%` e uma entrada textual |
+| `design` | “WEB DESIGNER” com `96%` e “Web Designer Loop” com `95%` |
+| `como fazer bolo de chocolate` | nenhum resultado (`0.01` em todos os candidatos) |
+| `testes automatizados` | “AGente de teste” com `79%` |
+
+Antes da correção, as mesmas consultas devolviam notas idênticas para candidatos sem relação (`0.70` a `0.71`), e o resultado de `me ajude com a docum` vinha apenas do piso textual, sem aprovação semântica.
 
 ## Segurança e custo
 

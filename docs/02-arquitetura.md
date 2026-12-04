@@ -57,7 +57,7 @@ A configuração está no [ADR-003](decisoes/003-api-vercel-turso.md).
 | --- | --- | --- |
 | GET | `/api/prompts` | Listar prompts ativos com busca e cursor |
 | GET | `/api/prompts/summary` | Totais públicos do acervo |
-| POST | `/api/prompts/search` | Pesquisa semântica com Jev |
+| POST | `/api/prompts/search` | Pesquisa semântica com Jev e percentuais de aproximação |
 | POST | `/api/prompts/check-duplicate` | Verificar duplicidade exata e semântica |
 | POST | `/api/prompts` | Cadastrar prompt após validação |
 | GET | `/api/prompts/:id` | Consultar prompt ativo |
@@ -91,7 +91,7 @@ A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 
 `public/index.html` e `src/client/main.ts` concentram:
 
-- Busca semântica com Jev e fallback textual.
+- Busca semântica com Jev e fallback textual, com percentual de aproximação e barra de relevância nos resultados aprovados pelo Jev.
 - Listagem paginada por cursor com deduplicação por ID no cliente.
 - Cadastro com validação.
 - Edição de prompts ativos em modal, com checagem de duplicidade.

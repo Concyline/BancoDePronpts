@@ -4,7 +4,7 @@ title: "Validação de duplicidade com Jev"
 description: "Checagem exata e semântica de prompts antes do cadastro."
 status: "active"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-12-04"
 ---
 
 # Validação de duplicidade com Jev
@@ -44,7 +44,9 @@ Os candidatos são selecionados por:
 - Trecho inicial do conteúdo.
 - Registros mais recentes como fallback.
 
-Cada candidato recebe uma pergunta `noul` sobre duplicidade ou variação do mesmo template. Nomes de projetos, caminhos, links, ordem, formatação e exemplos específicos são ignorados; estrutura, objetivo, etapas e formato do resultado são considerados.
+Cada candidato recebe uma pergunta `noul` que identifica o candidato (`[candidate_N]`, título) e pergunta se ele é duplicata ou variação do prompt proposto. Nomes de projetos, caminhos, links, ordem, formatação e exemplos específicos são ignorados; estrutura, objetivo, etapas e formato do resultado são considerados.
+
+A identificação do candidato é obrigatória: sem ela o Jev avalia o estado como um todo e devolve a mesma probabilidade para todos os candidatos, o que sinaliza como duplicatas prompts de assuntos diferentes.
 
 ## Limite
 

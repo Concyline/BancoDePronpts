@@ -18,7 +18,7 @@ Não há login: qualquer visitante pode consultar, cadastrar, editar e excluir l
 ## Funcionalidades
 
 - Biblioteca pública paginada por cursor, com contadores e estados de carregamento, vazio e erro.
-- Busca por significado com Jev 1.14 e fallback textual quando o modelo não responde.
+- Busca por significado com Jev 1.14 e fallback textual quando o modelo não responde, exibindo o percentual de aproximação dos resultados aprovados pelo Jev.
 - Cadastro e edição com validação de duplicidade exata (SHA-256) e semântica.
 - Tags automáticas geradas por DeepSeek V4.1 Flash 1017, com fallback local.
 - Exclusão lógica (soft delete), lixeira administrativa, restauração e exclusão definitiva.
