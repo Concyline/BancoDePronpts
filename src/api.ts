@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import type { AuditRecord, PromptRepository, PromptStatusFilter } from "./prompts/types.js";
+import type { AuditRecord, PromptRecord, PromptRepository, PromptStatusFilter } from "./prompts/types.js";
 import { isValidPromptId, validatePromptInput, ValidationError } from "./prompts/validation.js";
 import type { DuplicateChecker, DuplicateCheckResult } from "./prompts/duplicates.js";
 import type { PromptTagger, TagResult } from "./prompts/tagger.js";
@@ -93,6 +93,42 @@ function parseLimit(value: string | null, fallback: number, max: number): number
   return parsed;
 }
 
+interface LibraryFilters {
+  category?: string | undefined;
+  tag?: string | undefined;
+}
+
+function parseFilterValue(value: unknown, label: string, maxLength: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") throw new ValidationError(`${label} inválida.`);
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.length > maxLength) {
+    throw new ValidationError(`${label} deve ter no máximo ${maxLength} caracteres.`);
+  }
+  return trimmed;
+}
+
+function parseLibraryFilters(category: unknown, tag: unknown): LibraryFilters {
+  return {
+    category: parseFilterValue(category, "Categoria", 40),
+    // As tags são gravadas em minúsculas; o SQLite só converte letras ASCII em lower().
+    tag: parseFilterValue(tag, "Tag", 24)?.toLocaleLowerCase("pt-BR"),
+  };
+}
+
+function matchesLibraryFilters(item: PromptRecord, filters: LibraryFilters): boolean {
+  const locale = "pt-BR";
+  if (filters.category && item.category.toLocaleLowerCase(locale) !== filters.category.toLocaleLowerCase(locale)) {
+    return false;
+  }
+  if (filters.tag) {
+    const tag = filters.tag.toLocaleLowerCase(locale);
+    if (!item.tags.some((value) => value.toLocaleLowerCase(locale) === tag)) return false;
+  }
+  return true;
+}
+
 function parseStatus(value: string | null): PromptStatusFilter {
   if (value === null || value === "active") return "active";
   if (value === "trashed" || value === "all") return value;
@@ -140,25 +176,35 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
         return json({ active: stats.active, categories: stats.categories });
       }
 
+      if (path === "/api/prompts/facets" && method === "GET") {
+        return json(await options.repository.facets());
+      }
+
       if (path === "/api/prompts/search") {
         if (method !== "POST") return methodNotAllowed(["POST"]);
         const body = await readJson(request);
         if (typeof body !== "object" || body === null || Array.isArray(body)) {
           throw new ValidationError("Informe a consulta de busca.");
         }
-        const query = (body as Record<string, unknown>).query;
+        const fields = body as Record<string, unknown>;
+        const query = fields.query;
         if (typeof query !== "string" || query.trim().length < 3 || query.trim().length > 120) {
           throw new ValidationError("A consulta deve ter entre 3 e 120 caracteres.");
         }
+        const filters = parseLibraryFilters(fields.category, fields.tag);
         const result = await options.smartSearch.search(query);
+        const items = result.items.filter((item) => matchesLibraryFilters(item, filters));
+        const visible = new Set(items.map((item) => item.id));
         return json({
-          items: result.items,
+          items,
           mode: result.mode,
-          matches: Object.values(result.relevance).map((match) => ({
-            id: match.id,
-            score: match.score,
-            source: match.source,
-          })),
+          matches: Object.values(result.relevance)
+            .filter((match) => visible.has(match.id))
+            .map((match) => ({
+              id: match.id,
+              score: match.score,
+              source: match.source,
+            })),
         });
       }
 
@@ -185,9 +231,13 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
 
       if (path === "/api/prompts") {
         if (method === "GET") {
+          const filters = parseLibraryFilters(
+            url.searchParams.get("category") ?? undefined,
+            url.searchParams.get("tag") ?? undefined,
+          );
           const result = await options.repository.list({
             query: url.searchParams.get("q")?.trim() || undefined,
-            category: url.searchParams.get("category")?.trim() || undefined,
+            ...filters,
             cursor: url.searchParams.get("cursor") || undefined,
             limit: parseLimit(url.searchParams.get("limit"), 20, 50),
             status: "active",

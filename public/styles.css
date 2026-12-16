@@ -2702,3 +2702,67 @@ button, input, textarea, select { font: inherit; font-size: 1rem; }
   .view-modal { width: min(100%, calc(100% - 16px)); max-height: min(92vh, 90vh); }
   .view-modal-body { padding: 16px; font-size: 0.9rem; }
 }
+
+/* Filtros da biblioteca (categoria e tag) */
+.library-toolbar {
+  align-items: flex-end;
+}
+
+.library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.filter-field {
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.filter-field select {
+  min-width: 160px;
+  max-width: 240px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.filter-field select:focus-visible {
+  border-color: var(--focus);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.library-filters .button-quiet {
+  min-height: 48px;
+}
+
+@media (max-width: 760px) {
+  .library-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .library-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-field select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .library-filters .button-quiet {
+    grid-column: 1 / -1;
+  }
+}

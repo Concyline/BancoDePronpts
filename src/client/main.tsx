@@ -83,6 +83,11 @@ const markup = `<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
           </div>
           <div class="library-toolbar" data-reveal>
             <label class="search-field" for="search-input"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><span class="sr-only">Pesquisar prompts</span><input id="search-input" type="search" placeholder="Ex.: preciso de um prompt para design" maxlength="120" /></label>
+            <div class="library-filters" role="group" aria-label="Filtrar a biblioteca">
+              <label class="filter-field" for="filter-category"><span>Categoria</span><select id="filter-category"><option value="">Todas</option></select></label>
+              <label class="filter-field" for="filter-tag"><span>Tag</span><select id="filter-tag"><option value="">Todas</option></select></label>
+              <button class="button button-quiet" id="clear-filters" type="button" hidden>Limpar filtros</button>
+            </div>
           </div>
           <p class="library-feedback" id="library-feedback" role="status" aria-live="polite" tabindex="-1">Carregando prompts…</p>
           <div class="prompt-grid" id="prompt-list" aria-busy="true"></div>

@@ -23,6 +23,7 @@ export type PromptStatusFilter = "active" | "trashed" | "all";
 export interface PromptListOptions {
   query?: string | undefined;
   category?: string | undefined;
+  tag?: string | undefined;
   cursor?: string | undefined;
   limit: number;
   status: PromptStatusFilter;
@@ -49,9 +50,20 @@ export interface PromptStats {
   lastActionAt: number | null;
 }
 
+export interface PromptFacet {
+  name: string;
+  count: number;
+}
+
+export interface PromptFacets {
+  categories: PromptFacet[];
+  tags: PromptFacet[];
+}
+
 export interface PromptRepository {
   list(options: PromptListOptions): Promise<PromptListResult>;
   stats(): Promise<PromptStats>;
+  facets(): Promise<PromptFacets>;
   get(id: string): Promise<PromptRecord | null>;
   findByFingerprint(fingerprint: string, excludePromptId?: string): Promise<PromptRecord[]>;
   semanticCandidates(

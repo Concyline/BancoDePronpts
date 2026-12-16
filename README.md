@@ -20,6 +20,7 @@ Não há login: qualquer visitante pode consultar, cadastrar, editar e excluir l
 - Biblioteca pública paginada por cursor, com contadores e estados de carregamento, vazio e erro.
 - Busca por significado com Jev 1.14 e fallback textual quando o modelo não responde, exibindo o percentual de aproximação dos resultados aprovados pelo Jev.
 - Cadastro e edição com validação de duplicidade exata (SHA-256) e semântica.
+- Filtros da biblioteca por categoria e tag.
 - Tags automáticas geradas por DeepSeek V4.1 Flash 1017, com fallback local.
 - Exclusão lógica (soft delete), lixeira administrativa, restauração e exclusão definitiva.
 - Expurgo automático da lixeira após 30 dias, protegido por segredo e executado por cron diário.
@@ -37,11 +38,10 @@ Não há login: qualquer visitante pode consultar, cadastrar, editar e excluir l
 | OpenCode Go · Jev 1.14 | `OPENCODE_API_KEY` | Decisões tipadas usadas na busca semântica e na checagem de duplicidade |
 | OpenCode Go · DeepSeek V4.1 Flash 1017 | `OPENCODE_API_KEY` | Geração automática de tags |
 | Playwright + axe-core | `@axe-core/playwright`, `playwright` | Auditoria de acessibilidade e interface nos scripts de design |
-| [React](https://react.dev) | `react@^19.3.1`, `react-dom@^19.3.1` | Ponto de montagem da interface (`main.tsx`, `admin.tsx`); a lógica de tela ainda está em `*-legacy.ts` |
-| HTML e CSS | `public/` | Páginas com `<div id="root">` e estilos; o markup das telas fica nos componentes React |
+| HTML, CSS e JavaScript | Sem framework de UI | Interface monolítica por página; HTML/CSS em `public/` |
 | OKF | Convenção local | Documentação tipada com frontmatter em `README.md` e `docs/` |
 
-Não há ORM. A interface usa React 19 como camada de montagem, em transição a partir do cliente TypeScript original (ver [ADR-009](docs/decisoes/009-react-camada-de-interface.md)). SQL é parametrizado e o cliente é compilado em um arquivo JavaScript por página (`main.js` e `admin.js`). Credenciais ficam apenas no servidor.
+Não há ORM nem framework de interface. SQL é parametrizado e o cliente é compilado em um arquivo JavaScript por página (`main.js` e `admin.js`). Credenciais ficam apenas no servidor.
 
 ## Estrutura do projeto
 
@@ -55,7 +55,7 @@ Não há ORM. A interface usa React 19 como camada de montagem, em transição a
 │   ├── app.ts       # Arquivos estáticos e integração com a API
 │   ├── server.ts    # Servidor Bun local
 │   ├── prompts/     # Repositório Turso, validações, Jev, DeepSeek e duplicidade
-│   └── client/      # Entradas React (main.tsx, admin.tsx) e lógica de tela (*-legacy.ts, shared.ts)
+│   └── client/      # Biblioteca/cadastro e painel administrativo em TypeScript
 ├── scripts/         # Build, migrations, backfill e checagens de design/docs
 ├── tests/           # Testes com Bun
 ├── docs/            # Guias, roadmap e decisões arquiteturais (ADRs)
@@ -133,7 +133,7 @@ Os testes usam Turso em memória e não tocam o banco remoto.
 
 ## Rotas da API
 
-Públicas: `GET /api/prompts`, `GET /api/prompts/summary`, `POST /api/prompts/search`, `POST /api/prompts/check-duplicate`, `POST /api/prompts`, `GET /api/prompts/:id`, `PATCH /api/prompts/:id`, `DELETE /api/prompts/:id` e `GET /api/health`.
+Públicas: `GET /api/prompts` (com `q`, `category`, `tag` e `cursor`), `GET /api/prompts/summary`, `GET /api/prompts/facets`, `POST /api/prompts/search`, `POST /api/prompts/check-duplicate`, `POST /api/prompts`, `GET /api/prompts/:id`, `PATCH /api/prompts/:id`, `DELETE /api/prompts/:id` e `GET /api/health`.
 
 Administrativas (exigem `Authorization: Bearer <ADMIN_KEY>`): `GET /api/admin/summary`, `GET /api/admin/prompts?status=`, `POST /api/admin/prompts/:id/restore`, `DELETE /api/admin/prompts/:id` e `GET /api/admin/audit`.
 
@@ -147,7 +147,7 @@ Instância pública mantida pelo autor: https://banco-de-prompts-lime.vercel.app
 
 ## Como abrir o projeto (open source)
 
-O repositório está publicado em `https://github.com/Concyline/BancoDePronpts`, no branch `main`. Os passos abaixo servem como lista de verificação para manter o projeto pronto para contribuições externas.
+O repositório já possui `origin` apontando para `https://github.com/Concyline/BancoDePronpts.git`, no branch `main`. Ainda não há commits. Antes de publicar, siga estes passos.
 
 ### 1. Escolha uma licença
 

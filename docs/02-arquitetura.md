@@ -14,11 +14,11 @@ updated: "2026-12-16"
 O projeto separa quatro responsabilidades:
 
 - **Interface pública:** HTML e CSS em `public/`.
-- **Cliente:** biblioteca, cadastro e painel em TypeScript, montados com React 19.
+- **Cliente:** biblioteca, cadastro e painel em TypeScript.
 - **API:** rotas públicas e administrativas em `src/api.ts`.
 - **Persistência:** repositório Turso em `src/prompts/turso.ts`.
 
-Não há ORM. O cliente é compilado para um JavaScript por página. A interface está em transição para React: `main.tsx` e `admin.tsx` montam o markup da página em `#root` e chamam `initMain()` e `initAdmin()`, que continuam em `main-legacy.ts` e `admin-legacy.ts`. A decisão está no [ADR-009](decisoes/009-react-camada-de-interface.md).
+Não há framework de interface nem ORM. O cliente é compilado para JavaScript monolítico por página.
 
 ## Fluxo em desenvolvimento
 
@@ -26,8 +26,8 @@ Não há ORM. O cliente é compilado para um JavaScript por página. A interface
 Navegador
   → Bun em :3000
     → / ou /admin       → HTML público
-    → /main.js          → bundle de src/client/main.tsx (+ main-legacy.ts)
-    → /admin.js         → bundle de src/client/admin.tsx (+ admin-legacy.ts)
+    → /main.js          → bundle de src/client/main.ts
+    → /admin.js         → bundle de src/client/admin.ts
     → /api/*            → createApiHandler
     → Turso             → libSQL
 ```
@@ -40,7 +40,7 @@ O Bun agrupa os imports do cliente em desenvolvimento e produção. O mesmo rote
 scripts/build.ts
   → limpa dist/
   → copia public/ para dist/
-  → compila main.tsx e admin.tsx
+  → compila main.ts e admin.ts
 
 Vercel
   → dist/                 → front-end estático
@@ -55,8 +55,9 @@ A configuração está no [ADR-003](decisoes/003-api-vercel-turso.md).
 
 | Método | Rota | Finalidade |
 | --- | --- | --- |
-| GET | `/api/prompts` | Listar prompts ativos com busca e cursor |
+| GET | `/api/prompts` | Listar prompts ativos com busca (`q`), filtros (`category`, `tag`) e cursor |
 | GET | `/api/prompts/summary` | Totais públicos do acervo |
+| GET | `/api/prompts/facets` | Categorias (até 50) e tags (até 30) do acervo ativo, com contagem, para os filtros |
 | POST | `/api/prompts/search` | Pesquisa semântica com Jev e percentuais de aproximação |
 | POST | `/api/prompts/check-duplicate` | Verificar duplicidade exata e semântica |
 | POST | `/api/prompts` | Cadastrar prompt após validação |
@@ -89,10 +90,11 @@ A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 
 ### Biblioteca pública
 
-`public/index.html`, `src/client/main.tsx` (markup) e `src/client/main-legacy.ts` (comportamento) concentram:
+`public/index.html` e `src/client/main.ts` concentram:
 
 - Busca semântica com Jev e fallback textual, com percentual de aproximação e barra de relevância nos resultados aprovados pelo Jev.
 - Listagem paginada por cursor com deduplicação por ID no cliente.
+- Filtros por categoria e por tag, preenchidos por `/api/prompts/facets` e combináveis com a busca textual e a pesquisa semântica.
 - Cadastro com validação.
 - Edição de prompts ativos em modal, com checagem de duplicidade.
 - Tags automáticas geradas por DeepSeek.
@@ -103,7 +105,7 @@ A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 
 ### Painel administrativo
 
-`public/admin.html`, `public/admin.css`, `src/client/admin.tsx` (markup) e `src/client/admin-legacy.ts` (comportamento) concentram:
+`public/admin.html`, `public/admin.css` e `src/client/admin.ts` concentram:
 
 - Autenticação por chave administrativa.
 - Chave preservada apenas no `sessionStorage`.
@@ -112,7 +114,7 @@ A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 - Exclusão definitiva com modal customizado e confirmação textual.
 - Indicadores e auditoria recente.
 
-Os dados renderizados usam `textContent`, evitando injeção de HTML. O `dangerouslySetInnerHTML` dos componentes React recebe apenas o markup fixo da página, nunca dados do usuário.
+Os dados renderizados usam `textContent`, evitando injeção de HTML.
 
 ## Persistência
 
@@ -139,9 +141,10 @@ A edição preserva ID e data de criação, atualiza a impressão digital, regen
 
 - Exclusão pública é irrestrita por ID, conforme decisão do produto.
 - Não há autenticação de usuários.
+- Não há edição de prompts.
 - Não há rate limit persistente na aplicação.
 - A proteção de deployment da Vercel foi desativada; o acesso público está liberado.
 
 ## Evolução previsível
 
-Rate limiting, moderação, alertas de exclusão em massa e versionamento devem ser avaliados antes de ampliar o uso público.
+Rate limiting, moderação, alertas de exclusão em massa, edição e versionamento devem ser avaliados antes de ampliar o uso público.

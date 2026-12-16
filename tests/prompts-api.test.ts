@@ -656,3 +656,116 @@ describe("pesquisa inteligente na API", () => {
     });
   });
 });
+
+describe("filtros da biblioteca", () => {
+  const tagsByTitle: Record<string, string[]> = {
+    "Revisão Java": ["java", "revisão"],
+    "Revisão Python": ["python", "revisão"],
+    "Plano semanal": ["planejamento"],
+  };
+
+  beforeEach(() => {
+    const repository = createTursoRepository({ url: "file::memory:", client: database });
+    handler = createApiHandler({
+      repository,
+      duplicateChecker: async () => ({
+        exact: [],
+        semantic: { available: false, threshold: 0.9, matches: [] },
+        hasConflicts: false,
+      }),
+      tagger: {
+        async suggest(input) {
+          return { tags: tagsByTitle[input.title] ?? ["geral"], source: "deepseek" };
+        },
+      },
+      smartSearch: {
+        async search() {
+          const { items } = await repository.list({ limit: 50, status: "active" });
+          return {
+            items,
+            relevance: Object.fromEntries(
+              items.map((item) => [item.id, { id: item.id, score: 0.9, reason: "", source: "jev" as const }]),
+            ),
+            mode: "semantic",
+          };
+        },
+      },
+      adminKey: "test-admin-key",
+      now: () => timestamp++,
+    });
+  });
+
+  async function seed() {
+    await createPrompt({ title: "Revisão Java", content: "Revise o código Java.", category: "Engenharia" });
+    await createPrompt({ title: "Revisão Python", content: "Revise o código Python.", category: "Engenharia" });
+    const plan = await createPrompt({
+      title: "Plano semanal",
+      content: "Organize as tarefas da semana.",
+      category: "Produtividade",
+    });
+    return plan.payload.item.id;
+  }
+
+  async function titles(query: string) {
+    const response = await handler(new Request(`http://localhost/api/prompts?${query}`));
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as { items: Array<{ title: string }> };
+    return payload.items.map((item) => item.title).sort();
+  }
+
+  test("filtra a listagem por categoria, sem diferenciar maiúsculas", async () => {
+    await seed();
+    expect(await titles("category=engenharia")).toEqual(["Revisão Java", "Revisão Python"]);
+  });
+
+  test("filtra a listagem por tag", async () => {
+    await seed();
+    expect(await titles("tag=revis%C3%A3o")).toEqual(["Revisão Java", "Revisão Python"]);
+    expect(await titles("tag=Python")).toEqual(["Revisão Python"]);
+  });
+
+  test("combina categoria, tag e texto", async () => {
+    await seed();
+    expect(await titles("category=Engenharia&tag=revis%C3%A3o&q=java")).toEqual(["Revisão Java"]);
+    expect(await titles("category=Produtividade&tag=java")).toEqual([]);
+  });
+
+  test("rejeita filtro longo demais", async () => {
+    const response = await handler(new Request(`http://localhost/api/prompts?tag=${"a".repeat(25)}`));
+    expect(response.status).toBe(400);
+  });
+
+  test("devolve facetas apenas do acervo ativo", async () => {
+    const planId = await seed();
+    await handler(new Request(`http://localhost/api/prompts/${planId}`, { method: "DELETE" }));
+
+    const response = await handler(new Request("http://localhost/api/prompts/facets"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      categories: [{ name: "Engenharia", count: 2 }],
+      tags: [
+        { name: "revisão", count: 2 },
+        { name: "java", count: 1 },
+        { name: "python", count: 1 },
+      ],
+    });
+  });
+
+  test("aplica os filtros à pesquisa inteligente", async () => {
+    await seed();
+    const response = await handler(
+      new Request("http://localhost/api/prompts/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "revisar código", category: "engenharia", tag: "java" }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as {
+      items: Array<{ id: string; title: string }>;
+      matches: Array<{ id: string }>;
+    };
+    expect(payload.items.map((item) => item.title)).toEqual(["Revisão Java"]);
+    expect(payload.matches.map((match) => match.id)).toEqual(payload.items.map((item) => item.id));
+  });
+});
