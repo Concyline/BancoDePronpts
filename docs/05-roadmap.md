@@ -4,7 +4,7 @@ title: "Roadmap do Banco de Prompts"
 description: "Etapas planejadas e critérios de conclusão após o scaffold."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-01"
+updated: "2026-12-16"
 ---
 
 # Roadmap
@@ -37,7 +37,7 @@ updated: "2026-12-01"
 
 ## Etapa 3 — biblioteca
 
-**Estado:** planejada.
+**Estado:** parcialmente implementada. Listagem, busca, estados de carregamento, vazio e erro e paginação por cursor já existem; falta filtrar por categoria e tags.
 
 - Listar prompts.
 - Buscar por título e conteúdo.

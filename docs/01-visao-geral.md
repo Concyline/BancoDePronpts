@@ -1,10 +1,10 @@
 ---
 type: guide
 title: "Visão geral e escopo"
-description: "Objetivos, público, limites e critérios da versão com CRUD e lixeira."
+description: "Objetivos, público, limites e critérios da versão com CRUD, edição e lixeira."
 status: "active"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-12-16"
 ---
 
 # Visão geral e escopo
@@ -15,7 +15,7 @@ Prompts costumam ficar dispersos em documentos, mensagens e ferramentas diferent
 
 ## Objetivo
 
-Oferecer uma biblioteca aberta para cadastrar, consultar e excluir prompts, com exclusão reversível e administração protegida.
+Oferecer uma biblioteca aberta para cadastrar, consultar, editar e excluir prompts, com exclusão reversível e administração protegida.
 
 ## Entrega atual
 
@@ -24,26 +24,26 @@ Oferecer uma biblioteca aberta para cadastrar, consultar e excluir prompts, com 
 3. Biblioteca pública com pesquisa semântica e paginação.
 4. Cadastro de prompts com validação de duplicidade exata e semântica.
 5. Tags automáticas geradas por DeepSeek V4.1 Flash 1017.
-6. Cópia e exclusão lógica de prompts.
+6. Visualização, cópia, edição e exclusão lógica de prompts.
 7. Persistência no Turso.
 8. Painel administrativo com lixeira, restauração e exclusão definitiva.
 9. Trilha de auditoria.
-10. Servidor Bun, API Vercel, build e testes.
-11. Documentação OKF.
+10. Interface montada com React 19 sobre o cliente TypeScript original.
+11. Servidor Bun, API Vercel, build e testes.
+12. Documentação OKF.
 
 ## Fora de escopo
 
 - Login e contas de usuários.
-- Edição de prompts.
-- Versionamento de conteúdo.
+- Versionamento e histórico de versões do conteúdo.
 - Moderação automática.
 - Rate limit persistente.
 - Importação e exportação.
-- Integração com modelos de inteligência artificial.
+- Uso de modelos de IA além da busca, da checagem de duplicidade e das tags automáticas.
 
 ## Público
 
-Qualquer visitante pode consultar, cadastrar e excluir prompts logicamente. O administrador usa uma chave separada para revisar a lixeira e executar exclusões definitivas.
+Qualquer visitante pode consultar, cadastrar, editar e excluir prompts logicamente. O administrador usa uma chave separada para revisar a lixeira e executar exclusões definitivas.
 
 ## Critérios de sucesso
 
@@ -52,8 +52,9 @@ Qualquer visitante pode consultar, cadastrar e excluir prompts logicamente. O ad
 - `bun run typecheck` não aponta erros.
 - `bun test` aprova todos os testes.
 - `bun run build` gera os clientes e o front-end em `dist/`.
+- `bun run scripts/check-docs.ts` valida frontmatter e links da documentação.
 - A migration pode ser aplicada no Turso.
-- O fluxo de cadastro, soft delete, restauração e exclusão definitiva funciona.
+- O fluxo de cadastro, edição, soft delete, restauração e exclusão definitiva funciona.
 - A API e o front-end são publicados juntos na Vercel.
 
 ## Limite importante
