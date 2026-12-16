@@ -37,11 +37,10 @@ Não há login: qualquer visitante pode consultar, cadastrar, editar e excluir l
 | OpenCode Go · Jev 1.14 | `OPENCODE_API_KEY` | Decisões tipadas usadas na busca semântica e na checagem de duplicidade |
 | OpenCode Go · DeepSeek V4.1 Flash 1017 | `OPENCODE_API_KEY` | Geração automática de tags |
 | Playwright + axe-core | `@axe-core/playwright`, `playwright` | Auditoria de acessibilidade e interface nos scripts de design |
-| [React](https://react.dev) | `react@^19.3.1`, `react-dom@^19.3.1` | Ponto de montagem da interface (`main.tsx`, `admin.tsx`); a lógica de tela ainda está em `*-legacy.ts` |
-| HTML e CSS | `public/` | Páginas com `<div id="root">` e estilos; o markup das telas fica nos componentes React |
+| HTML, CSS e JavaScript | Sem framework de UI | Interface monolítica por página; HTML/CSS em `public/` |
 | OKF | Convenção local | Documentação tipada com frontmatter em `README.md` e `docs/` |
 
-Não há ORM. A interface usa React 19 como camada de montagem, em transição a partir do cliente TypeScript original (ver [ADR-009](docs/decisoes/009-react-camada-de-interface.md)). SQL é parametrizado e o cliente é compilado em um arquivo JavaScript por página (`main.js` e `admin.js`). Credenciais ficam apenas no servidor.
+Não há ORM nem framework de interface. SQL é parametrizado e o cliente é compilado em um arquivo JavaScript por página (`main.js` e `admin.js`). Credenciais ficam apenas no servidor.
 
 ## Estrutura do projeto
 
@@ -55,7 +54,7 @@ Não há ORM. A interface usa React 19 como camada de montagem, em transição a
 │   ├── app.ts       # Arquivos estáticos e integração com a API
 │   ├── server.ts    # Servidor Bun local
 │   ├── prompts/     # Repositório Turso, validações, Jev, DeepSeek e duplicidade
-│   └── client/      # Entradas React (main.tsx, admin.tsx) e lógica de tela (*-legacy.ts, shared.ts)
+│   └── client/      # Biblioteca/cadastro e painel administrativo em TypeScript
 ├── scripts/         # Build, migrations, backfill e checagens de design/docs
 ├── tests/           # Testes com Bun
 ├── docs/            # Guias, roadmap e decisões arquiteturais (ADRs)
@@ -147,7 +146,7 @@ Instância pública mantida pelo autor: https://banco-de-prompts-lime.vercel.app
 
 ## Como abrir o projeto (open source)
 
-O repositório está publicado em `https://github.com/Concyline/BancoDePronpts`, no branch `main`. Os passos abaixo servem como lista de verificação para manter o projeto pronto para contribuições externas.
+O repositório já possui `origin` apontando para `https://github.com/Concyline/BancoDePronpts.git`, no branch `main`. Ainda não há commits. Antes de publicar, siga estes passos.
 
 ### 1. Escolha uma licença
 
@@ -183,10 +182,10 @@ No GitHub, abra **Settings → General → Danger Zone → Change repository vis
 
 Adicione, conforme o crescimento do projeto:
 
-- `CONTRIBUTING.md`: como abrir issue, configurar o ambiente, rodar `bun run typecheck`, `bun test` e `bun run build`, e como nomear commits.
+- [CONTRIBUTING.md](CONTRIBUTING.md): como abrir issue, configurar o ambiente, rodar as verificações e nomear branches e commits. **Feito.**
 - `CODE_OF_CONDUCT.md`: regras de convivência.
 - `SECURITY.md`: como reportar vulnerabilidades em particular.
-- Templates de issue e pull request em `.github/`.
+- Templates de issue e pull request em [.github/](.github/). **Feito.**
 - `CODEOWNERS` e proteção de branch em `main`.
 
 ### 6. Documente o ambiente de terceiros
@@ -220,7 +219,7 @@ Crie uma tag `v0.1.0` e uma release no GitHub com o que já funciona e as limita
 
 ## Documentação
 
-O índice completo está em [docs/README.md](docs/README.md). Pontos de entrada:
+O índice completo está em [docs/README.md](docs/README.md). Para contribuir, leia o [guia de contribuição](CONTRIBUTING.md). Pontos de entrada:
 
 - [Visão geral e escopo](docs/01-visao-geral.md)
 - [Arquitetura e organização](docs/02-arquitetura.md)
