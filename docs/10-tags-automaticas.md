@@ -4,7 +4,7 @@ title: "Tags automáticas com DeepSeek"
 description: "Geração de tags por conteúdo usando DeepSeek V4.1 Flash 1017."
 status: "active"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-12-16"
 ---
 
 # Tags automáticas com DeepSeek
@@ -44,7 +44,7 @@ O cadastro não é bloqueado por falha na geração de tags. A resposta informa 
 - A chave permanece no servidor.
 - O conteúdo enviado é limitado a 8 mil caracteres.
 - Chamadas usam a cota do OpenCode Go.
-- A rota de cadastro deve receber rate limiting para evitar consumo abusivo.
+- A rota tem rate limit por IP; os limites estão no [ADR-010](decisoes/010-rate-limit-turso.md).
 
 ## Validação
 

@@ -4,7 +4,7 @@ title: "Validação de duplicidade com Jev"
 description: "Checagem exata e semântica de prompts antes do cadastro."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-04"
+updated: "2026-12-16"
 ---
 
 # Validação de duplicidade com Jev
@@ -84,7 +84,7 @@ Se o Jev estiver indisponível:
 - O estado enviado ao Jev é limitado.
 - A chave não aparece em logs ou mensagens de erro.
 - O limite é configurável sem alterar código.
-- A rota de verificação deve receber rate limiting na Vercel para evitar uso abusivo do Jev.
+- A rota tem rate limit por IP; os limites estão no [ADR-010](decisoes/010-rate-limit-turso.md).
 
 ## Validação
 

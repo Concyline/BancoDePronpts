@@ -6,6 +6,7 @@ import { createTursoRepositoryFromEnv } from "./prompts/turso.js";
 import { createDuplicateCheckerFromEnv } from "./prompts/duplicates.js";
 import { createTaggerFromEnv } from "./prompts/tagger.js";
 import { createJevSearcherFromEnv, createSmartSearch } from "./prompts/search.js";
+import { createRateLimiterFromEnv } from "./prompts/rate-limit.js";
 
 const root = resolve(import.meta.dir, "..");
 const outputDirectory = join(root, "dist");
@@ -31,6 +32,7 @@ const apiHandler = createApiHandler({
   }),
   adminKey: process.env.ADMIN_KEY,
   cronSecret: process.env.CRON_SECRET,
+  rateLimiter: createRateLimiterFromEnv(),
 });
 
 const server = Bun.serve({

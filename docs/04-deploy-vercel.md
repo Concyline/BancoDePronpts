@@ -4,7 +4,7 @@ title: "Deploy e homologação na Vercel"
 description: "Configuração e procedimento para publicar o scaffold em uma URL de homologação."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-01"
+updated: "2026-12-16"
 ---
 
 # Deploy e homologação na Vercel
@@ -61,12 +61,15 @@ O arquivo `vercel.json` define:
 | `CRON_SECRET` | Segredo usado para autorizar a limpeza automática da lixeira |
 | `OPENCODE_API_KEY` | Chave do OpenCode Go usada pelo Jev |
 | `JEV_DUPLICATE_THRESHOLD` | Limite de similaridade, padrão e mínimo `0.90` |
+| `RATE_LIMIT_DISABLED` | Não configurar em produção; `true` desliga o rate limit |
 
 Nenhuma dessas credenciais deve ter prefixo de variável pública, ser impressa em logs ou incluída no bundle do navegador. `TURSO_AUTH_TOKEN`, `ADMIN_KEY` e `OPENCODE_API_KEY` estão definidas no `.env.local` e armazenadas como segredos no ambiente Production da Vercel. `JEV_DUPLICATE_THRESHOLD` usa o padrão `0.90`; valores configurados abaixo desse mínimo também adotam `0.90`.
 
 Configure também `CRON_SECRET` como segredo no ambiente Production da Vercel. O cron diário chama `/api/cron/purge-trash` com esse valor no cabeçalho Bearer; sem ele, o endpoint não executa a exclusão.
 
 Antes de publicar as mudanças de edição e auditoria, aplique a migration `003` no banco com `bun run db:migrate`.
+
+Antes de publicar o rate limit, aplique a migration `004` da mesma forma. Sem a tabela `rate_limits`, a API continua funcionando, mas sem limitar requisições, e registra o erro no log da função.
 
 ## Acesso público
 
