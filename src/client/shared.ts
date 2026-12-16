@@ -10,6 +10,11 @@ export interface Prompt {
   deletedAt: number | null;
 }
 
+export interface PromptFacet {
+  name: string;
+  count: number;
+}
+
 export interface AuditEntry {
   id: number;
   promptId: string;

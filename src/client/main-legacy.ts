@@ -11,6 +11,7 @@ import {
   showToast,
   type DuplicateCheckResult,
   type Prompt,
+  type PromptFacet,
   type SmartSearchResult,
 } from "./shared";
 
@@ -23,6 +24,9 @@ setupReveal();
 const promptList = queryElement<HTMLElement>("#prompt-list");
 const feedback = queryElement<HTMLElement>("#library-feedback");
 const searchInput = queryElement<HTMLInputElement>("#search-input");
+const categoryFilter = queryElement<HTMLSelectElement>("#filter-category");
+const tagFilter = queryElement<HTMLSelectElement>("#filter-tag");
+const clearFiltersButton = queryElement<HTMLButtonElement>("#clear-filters");
 const loadMoreButton = queryElement<HTMLButtonElement>("#load-more");
 const toast = queryElement<HTMLElement>("#toast");
 const form = queryElement<HTMLFormElement>("#prompt-form");
@@ -709,7 +713,7 @@ async function deletePrompt(prompt: Prompt, button: HTMLButtonElement): Promise<
       method: "DELETE",
     });
     showToast(toast, "Prompt movido para a lixeira.");
-    await Promise.all([loadPrompts(true), loadSummary()]);
+    await Promise.all([loadPrompts(true), loadSummary(), loadFacets()]);
     feedback.focus({ preventScroll: true });
   } catch (error) {
     showToast(toast, error instanceof Error ? error.message : "Falha ao excluir.", "error");
@@ -777,7 +781,7 @@ async function updateEditedPrompt(confirmDuplicates: boolean): Promise<void> {
         ? "Prompt atualizado e tags recalculadas."
         : "Prompt atualizado com tags de fallback.",
     );
-    await Promise.all([loadPrompts(true), loadSummary()]);
+    await Promise.all([loadPrompts(true), loadSummary(), loadFacets()]);
     libraryTitle.focus({ preventScroll: true });
   } catch (error) {
     const duplicateCheck = duplicateCheckFromError(error);
@@ -808,6 +812,8 @@ async function loadPrompts(reset = false): Promise<void> {
   loading = true;
   const query = searchInput.value.trim();
   const semanticSearch = query.length >= 3;
+  const filters = activeFilters();
+  const filterSuffix = describeFilters(filters);
 
   if (reset) {
     prompts = [];
@@ -826,7 +832,7 @@ async function loadPrompts(reset = false): Promise<void> {
     if (semanticSearch) {
       const result = await apiRequest<SmartSearchResult>("/api/prompts/search", {
         method: "POST",
-        body: { query },
+        body: { query, ...filters },
       });
       if (sequence !== requestSequence) return;
       prompts = result.items;
@@ -836,13 +842,15 @@ async function loadPrompts(reset = false): Promise<void> {
       nextCursor = null;
       renderPrompts();
       feedback.textContent = result.mode === "semantic"
-        ? `${prompts.length} prompt(s) relacionado(s) para “${query}”.`
-        : `${prompts.length} resultado(s) textual(is) para “${query}”. Jev indisponível no momento.`;
+        ? `${prompts.length} prompt(s) relacionado(s) para “${query}”${filterSuffix}.`
+        : `${prompts.length} resultado(s) textual(is) para “${query}”${filterSuffix}. Jev indisponível no momento.`;
       return;
     }
 
     const params = new URLSearchParams({ limit: "12" });
     if (query) params.set("q", query);
+    if (filters.category) params.set("category", filters.category);
+    if (filters.tag) params.set("tag", filters.tag);
     if (!reset && nextCursor) params.set("cursor", nextCursor);
     const result = await apiRequest<{ items: Prompt[]; nextCursor: string | null }>(
       `/api/prompts?${params.toString()}`,
@@ -854,7 +862,7 @@ async function loadPrompts(reset = false): Promise<void> {
     relevance = new Map();
     nextCursor = result.nextCursor;
     renderPrompts();
-    feedback.textContent = `${prompts.length} prompt(s) exibido(s)${query ? ` para “${query}”` : ""}.`;
+    feedback.textContent = `${prompts.length} prompt(s) exibido(s)${query ? ` para “${query}”` : ""}${filterSuffix}.`;
     loadMoreButton.hidden = !nextCursor;
   } catch (error) {
     if (sequence !== requestSequence) return;
@@ -884,6 +892,51 @@ async function loadPrompts(reset = false): Promise<void> {
   }
 }
 
+interface LibraryFilters {
+  category?: string;
+  tag?: string;
+}
+
+function activeFilters(): LibraryFilters {
+  const filters: LibraryFilters = {};
+  if (categoryFilter.value) filters.category = categoryFilter.value;
+  if (tagFilter.value) filters.tag = tagFilter.value;
+  return filters;
+}
+
+function describeFilters(filters: LibraryFilters): string {
+  const parts: string[] = [];
+  if (filters.category) parts.push(`categoria “${filters.category}”`);
+  if (filters.tag) parts.push(`tag “${filters.tag}”`);
+  return parts.length > 0 ? ` em ${parts.join(" e ")}` : "";
+}
+
+function fillFilterOptions(select: HTMLSelectElement, facets: PromptFacet[]): void {
+  const selected = select.value;
+  const options = [new Option("Todas", "")];
+  facets.forEach((facet) => options.push(new Option(`${facet.name} (${facet.count})`, facet.name)));
+  // Mantém a seleção atual mesmo que ela tenha saído do topo das facetas.
+  if (selected && !facets.some((facet) => facet.name === selected)) {
+    options.push(new Option(selected, selected));
+  }
+  select.replaceChildren(...options);
+  select.value = selected;
+}
+
+function updateClearFiltersButton(): void {
+  clearFiltersButton.hidden = !categoryFilter.value && !tagFilter.value;
+}
+
+async function loadFacets(): Promise<void> {
+  try {
+    const facets = await apiRequest<{ categories: PromptFacet[]; tags: PromptFacet[] }>("/api/prompts/facets");
+    fillFilterOptions(categoryFilter, facets.categories);
+    fillFilterOptions(tagFilter, facets.tags);
+  } catch {
+    // Sem facetas, os filtros ficam só com “Todas” e a biblioteca continua funcionando.
+  }
+}
+
 async function loadSummary(): Promise<void> {
   try {
     const stats = await apiRequest<{ active: number; categories: number }>("/api/prompts/summary");
@@ -900,6 +953,21 @@ async function loadSummary(): Promise<void> {
 loadMoreButton.addEventListener("click", async () => {
   await loadPrompts(false);
   feedback.focus({ preventScroll: true });
+});
+
+for (const select of [categoryFilter, tagFilter]) {
+  select.addEventListener("change", () => {
+    updateClearFiltersButton();
+    void loadPrompts(true);
+  });
+}
+
+clearFiltersButton.addEventListener("click", () => {
+  categoryFilter.value = "";
+  tagFilter.value = "";
+  updateClearFiltersButton();
+  void loadPrompts(true);
+  categoryFilter.focus();
 });
 
 let searchTimeout = 0;
@@ -1104,7 +1172,7 @@ async function createPrompt(confirmDuplicates: boolean): Promise<void> {
         ? `Prompt cadastrado com ${created.tagging.tags.length} tags automáticas.`
         : "Prompt cadastrado com tags de fallback.",
     );
-    await Promise.all([loadPrompts(true), loadSummary()]);
+    await Promise.all([loadPrompts(true), loadSummary(), loadFacets()]);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.querySelector("#biblioteca")?.scrollIntoView({
       behavior: reducedMotion ? "auto" : "smooth",
@@ -1405,6 +1473,7 @@ queryElement<HTMLElement>("#current-year").textContent = String(new Date().getFu
 setupColorControls();
 
 void loadSummary();
+void loadFacets();
 void loadPrompts(true);
 
 }

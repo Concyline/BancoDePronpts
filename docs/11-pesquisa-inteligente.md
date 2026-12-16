@@ -4,7 +4,7 @@ title: "Pesquisa inteligente com Jev"
 description: "Busca semântica de prompts por significado usando Jev 1.14."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-04"
+updated: "2026-12-16"
 ---
 
 # Pesquisa inteligente com Jev
@@ -34,6 +34,16 @@ Encontrar prompts pelo significado da consulta, sem exigir que o visitante use e
 9. A interface exibe no máximo 20 resultados, já ordenados do mais relevante para o menos relevante.
 
 A rota é `POST /api/prompts/search`.
+
+### Filtros de categoria e tag
+
+O corpo aceita `category` e `tag` opcionais, além de `query`:
+
+```json
+{ "query": "revisar código", "category": "Engenharia", "tag": "java" }
+```
+
+Os filtros são aplicados **depois** da pesquisa: a API remove dos resultados os prompts que não pertencem à categoria ou não têm a tag, e `matches` passa a trazer só os itens que sobraram. Como o Jev avalia no máximo 30 candidatos, uma combinação muito restrita pode devolver poucos ou nenhum resultado, mesmo que existam prompts com aquela categoria ou tag fora desses candidatos. A comparação não diferencia maiúsculas de minúsculas. `category` aceita até 40 caracteres e `tag` até 24; valores maiores retornam `400`.
 
 ## Por que cada pergunta nomeia o candidato
 

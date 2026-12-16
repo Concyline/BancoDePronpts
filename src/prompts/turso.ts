@@ -6,12 +6,16 @@ import type {
   CreatePromptInput,
   PromptListOptions,
   PromptListResult,
+  PromptFacet,
+  PromptFacets,
   PromptRecord,
   PromptRepository,
   PromptStats,
 } from "./types.js";
 
 const RETENTION_PURGE_BATCH_SIZE = 100;
+const FACET_CATEGORY_LIMIT = 50;
+const FACET_TAG_LIMIT = 30;
 
 export const DEFAULT_TURSO_DATABASE_URL =
   "libsql://banco-de-prompts-concyline.aws-sa-east-1.turso.io";
@@ -113,6 +117,12 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
         conditions.push("lower(category) = lower(?)");
         args.push(options.category);
       }
+      if (options.tag) {
+        conditions.push(
+          "EXISTS (SELECT 1 FROM json_each(prompts.tags) WHERE lower(json_each.value) = lower(?))",
+        );
+        args.push(options.tag);
+      }
       if (options.cursor) {
         const [createdAt, id] = options.cursor.split("|");
         if (!createdAt || !id || !Number.isSafeInteger(Number(createdAt))) {
@@ -137,6 +147,33 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
         items: page,
         nextCursor: rows.length > options.limit && last ? `${last.createdAt}|${last.id}` : null,
       };
+    },
+
+    async facets(): Promise<PromptFacets> {
+      const categories = await db().execute({
+        sql: `SELECT MIN(category) AS name, COUNT(*) AS count
+              FROM prompts
+              WHERE deleted_at IS NULL
+              GROUP BY lower(category)
+              ORDER BY count DESC, name ASC
+              LIMIT ?`,
+        args: [FACET_CATEGORY_LIMIT],
+      });
+      const tags = await db().execute({
+        sql: `SELECT lower(json_each.value) AS name, COUNT(*) AS count
+              FROM prompts, json_each(prompts.tags)
+              WHERE prompts.deleted_at IS NULL
+              GROUP BY lower(json_each.value)
+              ORDER BY count DESC, name ASC
+              LIMIT ?`,
+        args: [FACET_TAG_LIMIT],
+      });
+      const toFacets = (rows: unknown[]): PromptFacet[] =>
+        (rows as Array<{ name: unknown; count: unknown }>).map((row) => ({
+          name: String(row.name),
+          count: Number(row.count),
+        }));
+      return { categories: toFacets(categories.rows), tags: toFacets(tags.rows) };
     },
 
     async stats(): Promise<PromptStats> {

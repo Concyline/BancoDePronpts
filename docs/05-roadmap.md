@@ -37,7 +37,7 @@ updated: "2026-12-16"
 
 ## Etapa 3 — biblioteca
 
-**Estado:** parcialmente implementada. Listagem, busca, estados de carregamento, vazio e erro e paginação por cursor já existem; falta filtrar por categoria e tags.
+**Estado:** implementada no código local; filtros por categoria e tags aguardam publicação.
 
 - Listar prompts.
 - Buscar por título e conteúdo.
