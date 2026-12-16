@@ -4,7 +4,7 @@ title: "Execução e verificações"
 description: "Como instalar, executar, testar e verificar o projeto localmente."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-01"
+updated: "2026-12-16"
 ---
 
 # Execução e verificações
@@ -54,9 +54,19 @@ Execute os comandos em sequência:
 bun run typecheck
 bun test
 bun run build
+bun run scripts/check-docs.ts
 ```
 
-Resultado esperado: nenhum erro de tipagem, todos os testes aprovados e a mensagem `Build concluído`.
+Resultado esperado: nenhum erro de tipagem, todos os testes aprovados, a mensagem `Build concluído` e a linha `OK: ... documentos, ... links locais verificados.`
+
+### Quebras de linha no Windows
+
+O `.gitattributes` da raiz fixa as quebras de linha em LF (`* text=auto eol=lf`), inclusive em checkouts no Windows. O `check-docs.ts` também aceita CRLF, para não falhar em cópias antigas. Se o seu clone foi feito antes do `.gitattributes` e você quiser os arquivos em LF, renormalize uma vez na raiz, **com tudo já commitado** (o `reset --hard` descarta alterações não salvas):
+
+```powershell
+git rm --cached -r .
+git reset --hard
+```
 
 ## Produção local
 

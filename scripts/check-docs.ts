@@ -12,7 +12,7 @@ const files = [
 let checked = 0;
 for (const file of files) {
   const text = readFileSync(file, "utf8");
-  if (!text.startsWith("---\n")) throw new Error(`Frontmatter ausente: ${file}`);
+  if (!/^---\r?\n/.test(text)) throw new Error(`Frontmatter ausente: ${file}`);
   for (const match of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
     const target = (match[1] ?? "").split("#")[0];
     if (!target || /^[a-z]+:/i.test(target)) continue;

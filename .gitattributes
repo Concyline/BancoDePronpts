@@ -1,0 +1,10 @@
+# Normaliza as quebras de linha em LF no repositório e no checkout,
+# inclusive no Windows (evita CRLF quebrando scripts como check-docs.ts).
+* text=auto eol=lf
+
+# Binários
+*.png binary
+*.jpg binary
+*.ico binary
+*.webm binary
+*.db binary
