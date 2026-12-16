@@ -2,11 +2,20 @@ import { describe, expect, test } from "bun:test";
 import { join, resolve } from "node:path";
 import { createHandler } from "../src/app";
 
-const publicDirectory = join(resolve(import.meta.dir, ".."), "public");
+const root = resolve(import.meta.dir, "..");
+const publicDirectory = join(root, "public");
 const handler = createHandler({
   staticDir: publicDirectory,
   development: true,
-  transpileClient: (source) => source.replace(/type Theme = .*;/, ""),
+  // Mesmo empacotamento usado por src/server.ts: o main.tsx importa o main-legacy.ts.
+  bundleClient: async (name) => {
+    const entrypoint = join(root, "src", "client", `${name}.tsx`);
+    const result = await Bun.build({ entrypoints: [entrypoint], target: "browser" });
+    if (!result.success) throw new Error("Falha ao compilar o cliente.");
+    const output = result.outputs.find((item) => item.path.endsWith(`${name}.js`));
+    if (!output) throw new Error("Bundle do cliente não encontrado.");
+    return output.text();
+  },
 });
 
 describe("aplicação", () => {
@@ -29,7 +38,7 @@ describe("aplicação", () => {
     expect(html).toContain("Banco de Prompts");
   });
 
-  test("transpila o cliente TypeScript em desenvolvimento", async () => {
+  test("empacota o cliente React em desenvolvimento", async () => {
     const response = await handler(new Request("http://localhost/main.js"));
     const javascript = await response.text();
 
