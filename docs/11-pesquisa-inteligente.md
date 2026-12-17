@@ -101,4 +101,4 @@ Antes da correção, as mesmas consultas devolviam notas idênticas para candida
 - A consulta tem no máximo 120 caracteres.
 - O conteúdo enviado por candidato é limitado a 800 caracteres.
 - A chamada tem timeout de 12 segundos.
-- A rota deve receber rate limiting para evitar consumo abusivo.
+- A rota tem rate limit por IP; os limites estão no [ADR-010](decisoes/010-rate-limit-turso.md).

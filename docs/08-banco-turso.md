@@ -4,7 +4,7 @@ title: "Banco Turso e migrations"
 description: "Schema, migrations, edição, exclusão lógica e retenção dos prompts."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-01"
+updated: "2026-12-16"
 ---
 
 # Banco Turso e migrations
@@ -38,6 +38,8 @@ O arquivo `migrations/001_create_prompts.sql` cria:
 A migration `002_add_prompt_fingerprints.sql` adiciona a tabela de impressões digitais usada na validação exata de duplicidade.
 
 A migration `003_expand_prompt_audit_for_edits.sql` preserva o histórico e amplia os valores de ação e autor para registrar edições públicas e expurgos automáticos.
+
+A migration `004_create_rate_limits.sql` cria a tabela `rate_limits`, com os contadores do rate limit por janela fixa. A chave combina a ação e o hash SHA-256 do IP; o IP em texto puro não é gravado. O cron diário apaga contadores com mais de 24 horas. Detalhes no [ADR-010](decisoes/010-rate-limit-turso.md).
 
 Para aplicar no Turso remoto:
 

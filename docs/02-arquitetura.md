@@ -136,15 +136,16 @@ A edição preserva ID e data de criação, atualiza a impressão digital, regen
 - Expurgo automático protegido por `CRON_SECRET`.
 - Confirmação adicional na interface para exclusão permanente.
 - Cabeçalhos de segurança no front-end.
+- Rate limit por IP no cadastro, edição, exclusão pública, checagem de duplicidade e pesquisa, com resposta `429` e `Retry-After` ([ADR-010](decisoes/010-rate-limit-turso.md)).
 
 ## Limites conhecidos
 
 - Exclusão pública é irrestrita por ID, conforme decisão do produto.
 - Não há autenticação de usuários.
 - Não há edição de prompts.
-- Não há rate limit persistente na aplicação.
+- O rate limit é por IP: redes que compartilham IP dividem o mesmo limite, e quem troca de IP consegue contorná-lo.
 - A proteção de deployment da Vercel foi desativada; o acesso público está liberado.
 
 ## Evolução previsível
 
-Rate limiting, moderação, alertas de exclusão em massa, edição e versionamento devem ser avaliados antes de ampliar o uso público.
+Moderação, alertas de exclusão em massa, edição e versionamento devem ser avaliados antes de ampliar o uso público.

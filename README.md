@@ -183,10 +183,10 @@ No GitHub, abra **Settings → General → Danger Zone → Change repository vis
 
 Adicione, conforme o crescimento do projeto:
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): como abrir issue, configurar o ambiente, rodar as verificações e nomear branches e commits. **Feito.**
+- `CONTRIBUTING.md`: como abrir issue, configurar o ambiente, rodar `bun run typecheck`, `bun test` e `bun run build`, e como nomear commits.
 - `CODE_OF_CONDUCT.md`: regras de convivência.
 - `SECURITY.md`: como reportar vulnerabilidades em particular.
-- Templates de issue e pull request em [.github/](.github/). **Feito.**
+- Templates de issue e pull request em `.github/`.
 - `CODEOWNERS` e proteção de branch em `main`.
 
 ### 6. Documente o ambiente de terceiros
@@ -207,20 +207,19 @@ Todos os comandos devem passar. O `check-docs.ts` valida o frontmatter e os link
 
 ### 8. Publique uma versão
 
-Crie uma tag `v0.1.0` e uma release no GitHub com o que já funciona e as limitações conhecidas: não há login nem rate limit persistente, e a exclusão pública é aberta por decisão de produto. Anuncie em canais apropriados e convide contribuições.
+Crie uma tag `v0.1.0` e uma release no GitHub com o que já funciona e as limitações conhecidas: não há login, o rate limit é apenas por IP e a exclusão pública é aberta por decisão de produto. Anuncie em canais apropriados e convide contribuições.
 
 > Os comandos acima são instruções; nenhum commit, push ou mudança de visibilidade foi executado automaticamente.
 
 ## Limitações conhecidas
 
-- Não há autenticação de usuários nem rate limit persistente na aplicação.
+- Não há autenticação de usuários. O rate limit é por IP (ver [ADR-010](docs/decisoes/010-rate-limit-turso.md)) e não impede abuso vindo de muitos IPs.
 - A exclusão por ID é pública e intencionalmente aberta; a lixeira reduz o risco, mas não impede abuso.
 - Busca semântica, duplicidade semântica e tags automáticas dependem de `OPENCODE_API_KEY`; sem ela, o projeto usa fallbacks.
-- Recomenda-se rate limiting na Vercel para as rotas que consomem modelos.
 
 ## Documentação
 
-O índice completo está em [docs/README.md](docs/README.md). Para contribuir, leia o [guia de contribuição](CONTRIBUTING.md). Pontos de entrada:
+O índice completo está em [docs/README.md](docs/README.md). Pontos de entrada:
 
 - [Visão geral e escopo](docs/01-visao-geral.md)
 - [Arquitetura e organização](docs/02-arquitetura.md)

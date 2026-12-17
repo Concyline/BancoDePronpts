@@ -15,7 +15,7 @@ Os documentos usam o padrão OKF adotado neste projeto: metadados tipados no fro
 
 | Documento | Use quando precisar… |
 | --- | --- |
-| [Visão geral](01-visao-geral.md) | Entender objetivos, público e limites da entrega atual |
+| [Visão geral](01-visao-geral.md) | Entender objetivos, público e limites da primeira entrega |
 | [Arquitetura](02-arquitetura.md) | Localizar componentes e compreender o fluxo das requisições |
 | [Execução](03-execucao.md) | Instalar, desenvolver, testar e corrigir problemas locais |
 | [Deploy na Vercel](04-deploy-vercel.md) | Publicar ou validar um ambiente de homologação |
@@ -37,7 +37,7 @@ Os documentos usam o padrão OKF adotado neste projeto: metadados tipados no fro
 | [ADR-006](decisoes/006-pesquisa-jev.md) | Conhecer a decisão de usar Jev na pesquisa |
 | [ADR-007](decisoes/007-design-system-aaa.md) | Entender a modernização visual e de acessibilidade |
 | [ADR-008](decisoes/008-retencao-lixeira-30-dias.md) | Entender a política de retenção e expurgo automático |
-| [ADR-009](decisoes/009-react-camada-de-interface.md) | Entender a entrada do React e a transição do cliente legado |
+| [ADR-010](decisoes/010-rate-limit-turso.md) | Conhecer os limites de requisição por IP e como são guardados |
 
 ## Por perfil
 
@@ -51,4 +51,4 @@ Siga o [guia da Vercel](04-deploy-vercel.md) e execute a lista de verificação 
 
 ### Planejamento
 
-Consulte o [roadmap](05-roadmap.md). Cadastro, edição e manutenção já estão implementados; filtros da biblioteca e proteções contra abuso são as próximas etapas.
+Consulte o [roadmap](05-roadmap.md). Cadastro e manutenção ainda não fazem parte do escopo implementado.

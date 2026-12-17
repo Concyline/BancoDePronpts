@@ -5,6 +5,12 @@ import type { DuplicateChecker, DuplicateCheckResult } from "./prompts/duplicate
 import type { PromptTagger, TagResult } from "./prompts/tagger.js";
 import type { SmartSearch } from "./prompts/search.js";
 import { TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from "./prompts/retention.js";
+import {
+  clientIdFromRequest,
+  RATE_LIMIT_RETENTION_MS,
+  type RateLimitAction,
+  type RateLimiter,
+} from "./prompts/rate-limit.js";
 
 export interface ApiOptions {
   repository: PromptRepository;
@@ -13,6 +19,8 @@ export interface ApiOptions {
   smartSearch: SmartSearch;
   adminKey?: string | undefined;
   cronSecret?: string | undefined;
+  /** Opcional: sem limitador, as rotas públicas não têm rate limit (ex.: testes). */
+  rateLimiter?: RateLimiter | undefined;
   now?: () => number;
 }
 
@@ -146,6 +154,19 @@ function publicPrompt(prompt: { deletedAt: number | null }) {
 export function createApiHandler(options: ApiOptions): (request: Request) => Promise<Response> {
   const now = options.now ?? Date.now;
 
+  async function enforceRateLimit(request: Request, action: RateLimitAction): Promise<void> {
+    if (!options.rateLimiter) return;
+    const result = await options.rateLimiter.consume(action, clientIdFromRequest(request), now());
+    if (result.allowed) return;
+    const minutes = Math.ceil(result.retryAfterSeconds / 60);
+    throw new ApiError(
+      `Muitas requisições em pouco tempo. Tente novamente em ${minutes} minuto(s).`,
+      429,
+      { "Retry-After": String(result.retryAfterSeconds) },
+      { code: "RATE_LIMITED", retryAfterSeconds: result.retryAfterSeconds },
+    );
+  }
+
   return async (request: Request): Promise<Response> => {
     try {
       const url = new URL(request.url);
@@ -168,7 +189,9 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
           purgedAt,
           TRASH_RETENTION_DAYS,
         );
-        return json({ deleted, retentionDays: TRASH_RETENTION_DAYS });
+        if (!options.rateLimiter) return json({ deleted, retentionDays: TRASH_RETENTION_DAYS });
+        const rateLimitsCleared = await options.rateLimiter.cleanup(purgedAt - RATE_LIMIT_RETENTION_MS);
+        return json({ deleted, retentionDays: TRASH_RETENTION_DAYS, rateLimitsCleared });
       }
 
       if (path === "/api/prompts/summary" && method === "GET") {
@@ -182,6 +205,7 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
 
       if (path === "/api/prompts/search") {
         if (method !== "POST") return methodNotAllowed(["POST"]);
+        await enforceRateLimit(request, "search");
         const body = await readJson(request);
         if (typeof body !== "object" || body === null || Array.isArray(body)) {
           throw new ValidationError("Informe a consulta de busca.");
@@ -210,6 +234,7 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
 
       if (path === "/api/prompts/check-duplicate") {
         if (method !== "POST") return methodNotAllowed(["POST"]);
+        await enforceRateLimit(request, "check-duplicate");
         const body = await readJson(request);
         const input = validatePromptInput(body);
         let excludePromptId: string | undefined;
@@ -245,6 +270,7 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
           return json({ items: result.items, nextCursor: result.nextCursor });
         }
         if (method === "POST") {
+          await enforceRateLimit(request, "create");
           const body = await readJson(request);
           const input = validatePromptInput(body);
           const confirmDuplicates =
@@ -291,6 +317,7 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
           return json({ item: prompt });
         }
         if (method === "PATCH") {
+          await enforceRateLimit(request, "update");
           const existing = await options.repository.get(id);
           if (!existing || existing.deletedAt !== null) throw new ApiError("Prompt não encontrado.", 404);
           const body = await readJson(request);
@@ -332,6 +359,7 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
           }
         }
         if (method === "DELETE") {
+          await enforceRateLimit(request, "delete");
           const result = await options.repository.softDelete(id, now());
           if (!result) throw new ApiError("Prompt não encontrado.", 404);
           return json({ item: result.prompt, changed: result.changed });

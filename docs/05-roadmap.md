@@ -65,7 +65,7 @@ updated: "2026-12-16"
 
 **Estado:** planejada.
 
-- Rate limit para cadastro e exclusão pública.
+- Rate limit para cadastro e exclusão pública. **Implementado no código local** ([ADR-010](decisoes/010-rate-limit-turso.md)); aguarda a migration `004` e a publicação.
 - Moderação e alertas de exclusões em massa.
 - Revisão de acessibilidade.
 - Métricas e observabilidade proporcionais ao produto.
