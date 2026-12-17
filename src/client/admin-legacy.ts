@@ -174,14 +174,18 @@ function renderPrompt(prompt: Prompt): HTMLElement {
 
   const actions = element<HTMLElement>("div", "admin-prompt-actions");
   if (status === "trashed") {
-    const restore = element<HTMLButtonElement>("button", "action-button", "Restaurar");
+    const restore = element<HTMLButtonElement>("button", "action-button");
     restore.type = "button";
+    restore.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`;
     restore.setAttribute("aria-label", `Restaurar prompt ${prompt.title}`);
+    restore.title = "Restaurar prompt";
     restore.addEventListener("click", () => void restorePrompt(prompt, restore));
 
-    const purge = element<HTMLButtonElement>("button", "action-button action-danger", "Excluir definitivamente");
+    const purge = element<HTMLButtonElement>("button", "action-button action-danger");
     purge.type = "button";
+    purge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V6c0 1 1 2 2 2h4c1 0 2-1 2-2V6"/><path d="M14 2H6v4"/></svg>`;
     purge.setAttribute("aria-label", `Excluir definitivamente prompt ${prompt.title}`);
+    purge.title = "Excluir definitivamente";
     purge.addEventListener("click", () => void purgePrompt(prompt, purge));
     actions.append(restore, purge);
   } else {
