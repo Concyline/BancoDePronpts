@@ -4,7 +4,7 @@ title: "Como contribuir"
 description: "Fluxo de branches, commits, verificações e regras para enviar contribuições ao Banco de Prompts."
 status: "active"
 created: "2026-12-16"
-updated: "2026-12-16"
+updated: "2026-12-18"
 ---
 
 # Como contribuir
@@ -53,7 +53,15 @@ Nunca versione `.env.local`, `.env`, tokens, arquivos `*.db` ou snapshots locais
 
 ## Commits
 
-O projeto usa [Conventional Commits](https://www.conventionalcommits.org) com emoji:
+O projeto usa [Conventional Commits](https://www.conventionalcommits.org) com emoji, no formato:
+
+```text
+<emoji> <tipo>(<escopo>): <descrição curta no presente>
+```
+
+- O **escopo** indica a área afetada, por exemplo `ui`, `pesquisa`, `admin`, `api`, `banco`, `docs` ou `git`. Ele pode ser omitido quando a mudança atravessa várias áreas.
+- A **descrição** fica em português, em minúsculas, sem ponto final e com até cerca de 72 caracteres no total.
+- Detalhes, motivos e listas vão no corpo do commit (no GitHub Desktop, o campo *Description*).
 
 | Emoji e tipo | Uso |
 | --- | --- |
@@ -65,7 +73,7 @@ O projeto usa [Conventional Commits](https://www.conventionalcommits.org) com em
 | `🔧 chore:` | Configuração e manutenção |
 | `💄 style:` | Ajustes visuais e de estilo |
 
-Exemplo: `🐛 fix: corrige a paginação quando a busca está vazia`.
+Exemplos do histórico: `✨ feat(ui): migra interface para React`, `🐛 fix(admin): usa ícones nas ações da lixeira`, `🔧 chore(git): ignora segredos e artefatos locais`.
 
 ## Verificações obrigatórias
 
