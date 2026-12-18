@@ -4,7 +4,7 @@ title: "Roadmap do Banco de Prompts"
 description: "Etapas planejadas e critérios de conclusão após o scaffold."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-16"
+updated: "2026-12-18"
 ---
 
 # Roadmap
@@ -63,7 +63,7 @@ updated: "2026-12-16"
 
 ## Etapa 5 — refinamento
 
-**Estado:** planejada.
+**Estado:** em andamento. O rate limit está implementado no código; os demais itens seguem planejados.
 
 - Rate limit para cadastro e exclusão pública. **Implementado no código local** ([ADR-010](decisoes/010-rate-limit-turso.md)); aguarda a migration `004` e a publicação.
 - Moderação e alertas de exclusões em massa.
