@@ -9,6 +9,7 @@ import {
   showToast,
   type AuditEntry,
   type Prompt,
+  type MassDeletionAlert,
   type PromptStats,
 } from "./shared";
 import { nextTrashPurgeAt } from "../prompts/retention";
@@ -53,6 +54,10 @@ const searchInput = queryElement<HTMLInputElement>("#admin-search");
 const auditList = queryElement<HTMLElement>("#audit-list");
 const toast = queryElement<HTMLElement>("#admin-toast");
 const adminLoadMore = queryElement<HTMLButtonElement>("#admin-load-more");
+const massDeletionAlertBox = queryElement<HTMLElement>("#mass-deletion-alert");
+const massDeletionMessage = queryElement<HTMLElement>("#mass-deletion-message");
+const massDeletionRestore = queryElement<HTMLButtonElement>("#mass-deletion-restore");
+let massDeletionCount = 0;
 
 let adminKey = "";
 let status: "trashed" | "active" = "trashed";
@@ -104,7 +109,7 @@ function showPanel(): void {
   content.hidden = false;
   loginError.hidden = true;
   queryElement<HTMLElement>("#admin-title").focus({ preventScroll: true });
-  void Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
+  void Promise.all([loadPrompts(true), loadStats(), loadAudit(), loadAlerts()]);
 }
 
 async function authenticate(key: string): Promise<void> {
@@ -338,12 +343,58 @@ async function loadAudit(): Promise<void> {
   }
 }
 
+async function loadAlerts(): Promise<void> {
+  try {
+    const { massDeletion } = await adminRequest<{ massDeletion: MassDeletionAlert }>("/api/admin/alerts");
+    massDeletionCount = massDeletion.count;
+    massDeletionAlertBox.hidden = !massDeletion.triggered;
+    if (massDeletion.triggered) {
+      massDeletionMessage.textContent =
+        `${massDeletion.count} prompt(s) foram para a lixeira por exclusão pública nos últimos ` +
+        `${massDeletion.windowMinutes} minutos (limite de alerta: ${massDeletion.threshold}). ` +
+        "Revise a lixeira e, se for abuso, restaure tudo de uma vez.";
+      massDeletionRestore.textContent = `Restaurar ${massDeletion.count} exclusão(ões) recente(s)`;
+    }
+  } catch {
+    massDeletionAlertBox.hidden = true;
+  }
+}
+
+massDeletionRestore.addEventListener("click", async () => {
+  const confirmed = await confirmAction({
+    title: "Restaurar exclusões recentes?",
+    message:
+      `Os ${massDeletionCount} prompt(s) excluídos publicamente na última hora e ainda na lixeira voltam para a biblioteca. ` +
+      "Cada restauração fica registrada na auditoria.",
+    confirmLabel: "Restaurar tudo",
+  });
+  if (!confirmed) return;
+  massDeletionRestore.disabled = true;
+  try {
+    const result = await adminRequest<{ restored: number; remaining: number }>(
+      "/api/admin/alerts/mass-deletion/restore",
+      { method: "POST" },
+    );
+    showToast(
+      toast,
+      result.remaining > 0
+        ? `${result.restored} prompt(s) restaurado(s). Ainda há ${result.remaining}; repita a ação.`
+        : `${result.restored} prompt(s) restaurado(s).`,
+    );
+    await Promise.all([loadPrompts(true), loadStats(), loadAudit(), loadAlerts()]);
+  } catch (error) {
+    showToast(toast, error instanceof Error ? error.message : "Falha ao restaurar.", "error");
+  } finally {
+    massDeletionRestore.disabled = false;
+  }
+});
+
 async function restorePrompt(prompt: Prompt, button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   try {
     await adminRequest(`/api/admin/prompts/${encodeURIComponent(prompt.id)}/restore`, { method: "POST" });
     showToast(toast, "Prompt restaurado.");
-    await Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
+    await Promise.all([loadPrompts(true), loadStats(), loadAudit(), loadAlerts()]);
     feedback.focus({ preventScroll: true });
   } catch (error) {
     showToast(toast, error instanceof Error ? error.message : "Falha ao restaurar.", "error");
@@ -364,7 +415,7 @@ async function purgePrompt(prompt: Prompt, button: HTMLButtonElement): Promise<v
   try {
     await adminRequest(`/api/admin/prompts/${encodeURIComponent(prompt.id)}`, { method: "DELETE" });
     showToast(toast, "Prompt excluído definitivamente.");
-    await Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
+    await Promise.all([loadPrompts(true), loadStats(), loadAudit(), loadAlerts()]);
     feedback.focus({ preventScroll: true });
   } catch (error) {
     showToast(toast, error instanceof Error ? error.message : "Falha ao excluir.", "error");
@@ -395,7 +446,10 @@ searchInput.addEventListener("input", () => {
   window.clearTimeout(searchTimeout);
   searchTimeout = window.setTimeout(() => void loadPrompts(true), 250);
 });
-queryElement<HTMLButtonElement>("#refresh-audit").addEventListener("click", () => void loadAudit());
+queryElement<HTMLButtonElement>("#refresh-audit").addEventListener("click", () => {
+  void loadAudit();
+  void loadAlerts();
+});
 
 const storedKey = readStoredKey();
 if (storedKey) {

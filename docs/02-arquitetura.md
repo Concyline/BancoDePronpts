@@ -77,6 +77,8 @@ Todas exigem `Authorization: Bearer <ADMIN_KEY>`.
 | POST | `/api/admin/prompts/:id/restore` | Restaurar prompt |
 | DELETE | `/api/admin/prompts/:id` | Exclusão definitiva |
 | GET | `/api/admin/audit` | Trilha de auditoria |
+| GET | `/api/admin/alerts` | Alerta de exclusões públicas em massa: 10 ou mais na última hora, ainda na lixeira |
+| POST | `/api/admin/alerts/mass-deletion/restore` | Restaurar em lote (até 100) os prompts dessas exclusões, com auditoria de cada restauração |
 
 A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 
@@ -113,6 +115,7 @@ A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 - Restauração.
 - Exclusão definitiva com modal customizado e confirmação textual.
 - Indicadores e auditoria recente.
+- Alerta de exclusões públicas em massa, com restauração em lote após confirmação.
 
 Os dados renderizados usam `textContent`, evitando injeção de HTML. O `dangerouslySetInnerHTML` dos componentes React recebe apenas o markup fixo da página, nunca dados do usuário.
 
@@ -147,4 +150,4 @@ A edição preserva ID e data de criação, atualiza a impressão digital, regen
 
 ## Evolução previsível
 
-Moderação, alertas de exclusão em massa e versionamento devem ser avaliados antes de ampliar o uso público.
+Moderação e versionamento devem ser avaliados antes de ampliar o uso público.

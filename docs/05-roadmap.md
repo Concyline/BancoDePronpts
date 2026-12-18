@@ -66,12 +66,25 @@ updated: "2026-12-18"
 **Estado:** em andamento. O rate limit está implementado no código; os demais itens seguem planejados.
 
 - Rate limit para cadastro e exclusão pública. **Implementado no código local** ([ADR-010](decisoes/010-rate-limit-turso.md)); aguarda a migration `004` e a publicação.
-- Moderação e alertas de exclusões em massa.
+- Alertas de exclusões em massa. **Implementado no código local**: o painel admin avisa quando há 10 ou mais exclusões públicas em 60 minutos e permite restaurá-las em lote.
+- Moderação (fila de revisão e denúncias).
 - Revisão de acessibilidade.
 - Métricas e observabilidade proporcionais ao produto.
 - Ajustes de desempenho.
 - Backup e política de retenção.
 - Revisão da indexação para publicação.
+
+## Etapa 6 — acervo portátil e histórico
+
+**Estado:** planejada.
+
+- Exportar o acervo ativo (ou o resultado de um filtro) em JSON e Markdown.
+- Importar um arquivo JSON pelo painel admin, com validação e checagem de duplicidade.
+- Usar a exportação como base da rotina de backup.
+- Guardar as versões anteriores de cada prompt a cada edição (nova migration).
+- Exibir o histórico de versões e permitir restaurar uma versão anterior, com auditoria.
+
+**Conclusão:** o acervo pode ser levado para fora e recuperado, e nenhuma edição apaga o conteúdo anterior.
 
 ## Regra de evolução
 

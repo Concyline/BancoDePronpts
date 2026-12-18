@@ -23,6 +23,7 @@ Não há login: qualquer visitante pode consultar, cadastrar, editar e excluir l
 - Filtros da biblioteca por categoria e tag.
 - Tags automáticas geradas por DeepSeek V4.1 Flash 1017, com fallback local.
 - Exclusão lógica (soft delete), lixeira administrativa, restauração e exclusão definitiva.
+- Alerta de exclusões públicas em massa no painel admin, com restauração em lote.
 - Expurgo automático da lixeira após 30 dias, protegido por segredo e executado por cron diário.
 - Trilha de auditoria de criação, edição, exclusão, restauração e expurgo.
 - Interface responsiva, temas claro e escuro, foco visível e alvos de toque de 44 px.
@@ -136,7 +137,7 @@ Os testes usam Turso em memória e não tocam o banco remoto.
 
 Públicas: `GET /api/prompts` (com `q`, `category`, `tag` e `cursor`), `GET /api/prompts/summary`, `GET /api/prompts/facets`, `POST /api/prompts/search`, `POST /api/prompts/check-duplicate`, `POST /api/prompts`, `GET /api/prompts/:id`, `PATCH /api/prompts/:id`, `DELETE /api/prompts/:id` e `GET /api/health`.
 
-Administrativas (exigem `Authorization: Bearer <ADMIN_KEY>`): `GET /api/admin/summary`, `GET /api/admin/prompts?status=`, `POST /api/admin/prompts/:id/restore`, `DELETE /api/admin/prompts/:id` e `GET /api/admin/audit`.
+Administrativas (exigem `Authorization: Bearer <ADMIN_KEY>`): `GET /api/admin/summary`, `GET /api/admin/prompts?status=`, `POST /api/admin/prompts/:id/restore`, `DELETE /api/admin/prompts/:id`, `GET /api/admin/audit`, `GET /api/admin/alerts` e `POST /api/admin/alerts/mass-deletion/restore`.
 
 Operacional (exige `Authorization: Bearer <CRON_SECRET>`): `GET /api/cron/purge-trash`.
 
