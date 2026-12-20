@@ -31,6 +31,14 @@ export interface PromptStats {
   lastActionAt: number | null;
 }
 
+export interface MassDeletionAlert {
+  triggered: boolean;
+  count: number;
+  threshold: number;
+  windowMinutes: number;
+  since: number;
+}
+
 export interface DuplicateCheckResult {
   exact: Prompt[];
   semantic: {

@@ -769,3 +769,76 @@ describe("filtros da biblioteca", () => {
     expect(payload.matches.map((match) => match.id)).toEqual(payload.items.map((item) => item.id));
   });
 });
+
+describe("alerta de exclusão em massa", () => {
+  async function createAndDelete(total: number) {
+    const ids: string[] = [];
+    for (let index = 0; index < total; index++) {
+      const created = await createPrompt({
+        title: `Prompt ${index}`,
+        content: `Conteúdo exclusivo número ${index}.`,
+      });
+      ids.push(created.payload.item.id);
+      await handler(new Request(`http://localhost/api/prompts/${created.payload.item.id}`, { method: "DELETE" }));
+    }
+    return ids;
+  }
+
+  async function alerts() {
+    const response = await handler(new Request("http://localhost/api/admin/alerts", { headers: adminHeaders }));
+    expect(response.status).toBe(200);
+    return ((await response.json()) as {
+      massDeletion: { triggered: boolean; count: number; threshold: number; windowMinutes: number };
+    }).massDeletion;
+  }
+
+  test("exige a chave administrativa", async () => {
+    const response = await handler(new Request("http://localhost/api/admin/alerts"));
+    expect(response.status).toBe(401);
+  });
+
+  test("não alerta abaixo do limite", async () => {
+    await createAndDelete(9);
+    expect(await alerts()).toMatchObject({ triggered: false, count: 9, threshold: 10, windowMinutes: 60 });
+  });
+
+  test("alerta ao atingir 10 exclusões públicas na última hora", async () => {
+    await createAndDelete(10);
+    expect(await alerts()).toMatchObject({ triggered: true, count: 10 });
+  });
+
+  test("ignora exclusões com mais de uma hora", async () => {
+    await createAndDelete(10);
+    timestamp += 61 * 60_000;
+    expect(await alerts()).toMatchObject({ triggered: false, count: 0 });
+  });
+
+  test("restaura em lote as exclusões recentes e registra na auditoria", async () => {
+    const ids = await createAndDelete(10);
+    const response = await handler(
+      new Request("http://localhost/api/admin/alerts/mass-deletion/restore", {
+        method: "POST",
+        headers: adminHeaders,
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ restored: 10, remaining: 0 });
+    expect(await alerts()).toMatchObject({ triggered: false, count: 0 });
+
+    const list = await handler(new Request("http://localhost/api/prompts?limit=50"));
+    const payload = (await list.json()) as { items: Array<{ id: string }> };
+    expect(payload.items.map((item) => item.id).sort()).toEqual([...ids].sort());
+
+    const audit = await handler(new Request("http://localhost/api/admin/audit?limit=100", { headers: adminHeaders }));
+    const entries = ((await audit.json()) as { items: Array<{ action: string; actor: string }> }).items;
+    expect(entries.filter((entry) => entry.action === "restore" && entry.actor === "admin")).toHaveLength(10);
+  });
+
+  test("não conta prompts já restaurados individualmente", async () => {
+    const ids = await createAndDelete(10);
+    await handler(
+      new Request(`http://localhost/api/admin/prompts/${ids[0]}/restore`, { method: "POST", headers: adminHeaders }),
+    );
+    expect(await alerts()).toMatchObject({ triggered: false, count: 9 });
+  });
+});

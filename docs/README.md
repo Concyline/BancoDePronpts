@@ -29,6 +29,7 @@ Os documentos usam o padrão OKF adotado neste projeto: metadados tipados no fro
 | [Pesquisa com Jev](11-pesquisa-inteligente.md) | Entender a busca semântica e sua relevância |
 | [Design system e AAA](12-design-system-wcag.md) | Consultar diretrizes visuais e critérios de acessibilidade |
 | [Auditoria UI/UX](13-auditoria-ui-ux.md) | Acompanhar o protocolo e o quadro de notas |
+| [Importação e exportação](14-importacao-exportacao.md) | Fazer backup manual, migrar o acervo ou importar prompts em lote |
 | [ADR-001](decisoes/001-hospedagem-estatica.md) | Entender por que o deploy atual é estático |
 | [ADR-002](decisoes/002-persistencia-turso.md) | Conhecer o banco escolhido e as regras de acesso |
 | [ADR-003](decisoes/003-api-vercel-turso.md) | Entender a API Vercel e o acesso administrativo |

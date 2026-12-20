@@ -60,6 +60,13 @@ export interface PromptFacets {
   tags: PromptFacet[];
 }
 
+export interface RecentPublicDeletions {
+  /** Exclusões públicas na janela cujos prompts ainda estão na lixeira. */
+  count: number;
+  /** IDs desses prompts, do mais recente para o mais antigo, até o limite pedido. */
+  promptIds: string[];
+}
+
 export interface PromptRepository {
   list(options: PromptListOptions): Promise<PromptListResult>;
   stats(): Promise<PromptStats>;
@@ -78,4 +85,5 @@ export interface PromptRepository {
   permanentDelete(id: string, deletedAt: number): Promise<PromptRecord | null>;
   purgeExpiredTrash(cutoff: number, purgedAt: number, retentionDays: number): Promise<number>;
   listAudit(limit: number): Promise<AuditRecord[]>;
+  recentPublicDeletions(since: number, limit: number): Promise<RecentPublicDeletions>;
 }
