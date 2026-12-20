@@ -22,7 +22,7 @@ function normalizeTag(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim();
 }
 
-function fallbackTags(input: CreatePromptInput): string[] {
+export function fallbackTags(input: CreatePromptInput): string[] {
   const category = normalizeTag(input.category);
   const words = normalizeTag(input.title)
     .split(" ")

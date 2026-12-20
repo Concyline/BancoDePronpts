@@ -11,6 +11,7 @@ import type {
   PromptRecord,
   PromptRepository,
   PromptStats,
+  RecentPublicDeletions,
 } from "./types.js";
 
 const RETENTION_PURGE_BATCH_SIZE = 100;
@@ -458,6 +459,31 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
       } finally {
         transaction.close();
       }
+    },
+
+    async recentPublicDeletions(since: number, limit: number): Promise<RecentPublicDeletions> {
+      // Conta só prompts que continuam na lixeira: os já restaurados ou apagados não pedem ação.
+      const filter = `FROM prompt_audit AS a
+              JOIN prompts AS p ON p.id = a.prompt_id
+              WHERE a.action = 'soft_delete'
+                AND a.actor = 'public'
+                AND a.created_at >= ?
+                AND p.deleted_at IS NOT NULL`;
+      const total = await db().execute({
+        sql: `SELECT COUNT(DISTINCT a.prompt_id) AS count ${filter}`,
+        args: [since],
+      });
+      const ids = await db().execute({
+        sql: `SELECT a.prompt_id AS id, MAX(a.created_at) AS last_at ${filter}
+              GROUP BY a.prompt_id
+              ORDER BY last_at DESC
+              LIMIT ?`,
+        args: [since, limit],
+      });
+      return {
+        count: Number((total.rows[0] as unknown as { count: number } | undefined)?.count ?? 0),
+        promptIds: (ids.rows as unknown as Array<{ id: string }>).map((row) => String(row.id)),
+      };
     },
 
     async listAudit(limit: number): Promise<AuditRecord[]> {

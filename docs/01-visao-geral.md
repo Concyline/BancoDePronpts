@@ -26,18 +26,23 @@ Oferecer uma biblioteca aberta para cadastrar, consultar, editar e excluir promp
 5. Tags automáticas geradas por DeepSeek V4.1 Flash 1017.
 6. Visualização, cópia, edição e exclusão lógica de prompts.
 7. Persistência no Turso.
-8. Painel administrativo com lixeira, restauração e exclusão definitiva.
+8. Painel administrativo com lixeira, restauração, exclusão definitiva e alerta de exclusões públicas em massa.
 9. Trilha de auditoria.
 10. Interface montada com React 19 sobre o cliente TypeScript original.
 11. Servidor Bun, API Vercel, build e testes.
 12. Documentação OKF.
 
+## Próximas entregas
+
+Itens que saíram de "fora de escopo" e entram nas próximas etapas do [roadmap](05-roadmap.md):
+
+- Importação e exportação do acervo, que também servem de base para o backup.
+- Versionamento e histórico de versões do conteúdo.
+
 ## Fora de escopo
 
-- Login e contas de usuários.
-- Versionamento e histórico de versões do conteúdo.
-- Moderação automática.
-- Importação e exportação.
+- Login e contas de usuários (exigiria ADR de autenticação e muda a proposta "sem login").
+- Moderação automática por IA.
 - Uso de modelos de IA além da busca, da checagem de duplicidade e das tags automáticas.
 
 ## Público

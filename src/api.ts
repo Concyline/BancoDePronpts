@@ -6,6 +6,11 @@ import type { PromptTagger, TagResult } from "./prompts/tagger.js";
 import type { SmartSearch } from "./prompts/search.js";
 import { TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from "./prompts/retention.js";
 import {
+  MASS_DELETION_WINDOW_MS,
+  MASS_RESTORE_LIMIT,
+  massDeletionAlert,
+} from "./prompts/alerts.js";
+import {
   clientIdFromRequest,
   RATE_LIMIT_RETENTION_MS,
   type RateLimitAction,
@@ -418,6 +423,26 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
           return json({ items: entries });
         }
         if (path === "/api/admin/audit") return methodNotAllowed(["GET"]);
+
+        if (path === "/api/admin/alerts") {
+          if (method !== "GET") return methodNotAllowed(["GET"]);
+          const since = now() - MASS_DELETION_WINDOW_MS;
+          const deletions = await options.repository.recentPublicDeletions(since, 0);
+          return json({ massDeletion: massDeletionAlert(deletions.count, since) });
+        }
+
+        if (path === "/api/admin/alerts/mass-deletion/restore") {
+          if (method !== "POST") return methodNotAllowed(["POST"]);
+          const restoredAt = now();
+          const since = restoredAt - MASS_DELETION_WINDOW_MS;
+          const deletions = await options.repository.recentPublicDeletions(since, MASS_RESTORE_LIMIT);
+          let restored = 0;
+          for (const id of deletions.promptIds) {
+            const result = await options.repository.restore(id, restoredAt);
+            if (result?.changed) restored++;
+          }
+          return json({ restored, remaining: Math.max(0, deletions.count - restored) });
+        }
 
         throw new ApiError("Rota administrativa não encontrada.", 404);
       }
