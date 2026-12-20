@@ -4,7 +4,7 @@ title: "Arquitetura e organização"
 description: "Componentes, API, persistência e fluxo de execução do Banco de Prompts."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-18"
+updated: "2026-12-20"
 ---
 
 # Arquitetura e organização
@@ -62,7 +62,10 @@ A configuração está no [ADR-003](decisoes/003-api-vercel-turso.md).
 | POST | `/api/prompts/check-duplicate` | Verificar duplicidade exata e semântica |
 | POST | `/api/prompts` | Cadastrar prompt após validação |
 | GET | `/api/prompts/:id` | Consultar prompt ativo |
-| PATCH | `/api/prompts/:id` | Editar prompt ativo com checagem de duplicidade |
+| PATCH | `/api/prompts/:id` | Editar prompt ativo com checagem de duplicidade; a versão anterior vai para o histórico |
+| GET | `/api/prompts/:id/versions` | Listar as versões anteriores (mais recente primeiro) |
+| GET | `/api/prompts/:id/versions/:version` | Ver o conteúdo completo de uma versão |
+| POST | `/api/prompts/:id/versions/:version/restore` | Restaurar uma versão; conta como edição (rate limit e auditoria) |
 | DELETE | `/api/prompts/:id` | Soft delete |
 | GET | `/api/health` | Saúde da API |
 
@@ -77,6 +80,8 @@ Todas exigem `Authorization: Bearer <ADMIN_KEY>`.
 | POST | `/api/admin/prompts/:id/restore` | Restaurar prompt |
 | DELETE | `/api/admin/prompts/:id` | Exclusão definitiva |
 | GET | `/api/admin/audit` | Trilha de auditoria |
+| GET | `/api/admin/export` | Exportar o acervo em JSON ou Markdown (`format`, `status`) |
+| POST | `/api/admin/import` | Importar um arquivo JSON exportado; `?dryRun=true` só valida ([guia](14-importacao-exportacao.md)) |
 | GET | `/api/admin/alerts` | Alerta de exclusões públicas em massa: 10 ou mais na última hora, ainda na lixeira |
 | POST | `/api/admin/alerts/mass-deletion/restore` | Restaurar em lote (até 100) os prompts dessas exclusões, com auditoria de cada restauração |
 
@@ -99,6 +104,7 @@ A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 - Filtros por categoria e por tag, preenchidos por `/api/prompts/facets` e combináveis com a busca textual e a pesquisa semântica.
 - Cadastro com validação.
 - Edição de prompts ativos em modal, com checagem de duplicidade.
+- Histórico de versões em modal, com prévia do conteúdo e restauração.
 - Tags automáticas geradas por DeepSeek.
 - Cópia do conteúdo.
 - Soft delete com confirmação.
@@ -116,12 +122,13 @@ A exclusão definitiva só é aceita se o prompt já estiver na lixeira.
 - Exclusão definitiva com modal customizado e confirmação textual.
 - Indicadores e auditoria recente.
 - Alerta de exclusões públicas em massa, com restauração em lote após confirmação.
+- Importação com prévia e exportação em JSON ou Markdown.
 
 Os dados renderizados usam `textContent`, evitando injeção de HTML. O `dangerouslySetInnerHTML` dos componentes React recebe apenas o markup fixo da página, nunca dados do usuário.
 
 ## Persistência
 
-O schema está em `migrations/001_create_prompts.sql`. A tabela `prompts` usa `deleted_at` para soft delete. A tabela `prompt_audit` registra cadastro, exclusão lógica, restauração e exclusão definitiva, inclusive por retenção automática.
+O schema está em `migrations/001_create_prompts.sql`. A tabela `prompts` usa `deleted_at` para soft delete. A tabela `prompt_audit` registra cadastro, exclusão lógica, restauração e exclusão definitiva, inclusive por retenção automática. A tabela `prompt_versions` (migration `005`) guarda o estado anterior de cada prompt a cada edição, até 50 versões por prompt.
 
 O repositório usa SQL parametrizado. A credencial do Turso nunca chega ao navegador.
 

@@ -4,7 +4,15 @@ import { isValidPromptId, validatePromptInput, ValidationError } from "./prompts
 import type { DuplicateChecker, DuplicateCheckResult } from "./prompts/duplicates.js";
 import type { PromptTagger, TagResult } from "./prompts/tagger.js";
 import type { SmartSearch } from "./prompts/search.js";
+import { contentFingerprint } from "./prompts/fingerprint.js";
 import { TRASH_RETENTION_DAYS, TRASH_RETENTION_MS } from "./prompts/retention.js";
+import {
+  collectPrompts,
+  IMPORT_MAX_BYTES,
+  planImport,
+  toExportFile,
+  toMarkdown,
+} from "./prompts/portability.js";
 import {
   MASS_DELETION_WINDOW_MS,
   MASS_RESTORE_LIMIT,
@@ -85,9 +93,9 @@ function requireCron(request: Request, configuredSecret: string | undefined): vo
   }
 }
 
-async function readJson(request: Request): Promise<unknown> {
+async function readJson(request: Request, maxLength = 30_000): Promise<unknown> {
   const text = await request.text();
-  if (text.length > 30_000) {
+  if (text.length > maxLength) {
     throw new ApiError("Corpo da requisição muito grande.", 413);
   }
   try {
@@ -312,6 +320,59 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
         return methodNotAllowed(["GET", "POST"]);
       }
 
+      const versionsMatch = path.match(/^\/api\/prompts\/([^/]+)\/versions(?:\/([^/]+))?(\/restore)?$/);
+      if (versionsMatch) {
+        const id = versionsMatch[1];
+        const versionParam = versionsMatch[2];
+        const restore = versionsMatch[3] !== undefined;
+        if (!id || !isValidPromptId(id)) throw new ApiError("ID inválido.", 400);
+        if (restore && versionParam === undefined) throw new ApiError("Rota não encontrada.", 404);
+        const version = versionParam === undefined ? undefined : Number(versionParam);
+        if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) {
+          throw new ApiError("Versão inválida.", 400);
+        }
+
+        if (restore) {
+          if (method !== "POST") return methodNotAllowed(["POST"]);
+          await enforceRateLimit(request, "update");
+        } else if (method !== "GET") {
+          return methodNotAllowed(["GET"]);
+        }
+
+        const prompt = await options.repository.get(id);
+        if (!prompt || prompt.deletedAt !== null) throw new ApiError("Prompt não encontrado.", 404);
+
+        if (version === undefined) {
+          return json({ items: await options.repository.listVersions(id) });
+        }
+        const stored = await options.repository.getVersion(id, version);
+        if (!stored) throw new ApiError("Versão não encontrada.", 404);
+        if (!restore) return json({ item: stored });
+
+        const input = validatePromptInput({
+          title: stored.title,
+          description: stored.description,
+          content: stored.content,
+          category: stored.category,
+          tags: stored.tags,
+        });
+        // Só a checagem exata: a versão já foi aceita antes e a checagem semântica teria custo.
+        const exact = await options.repository.findByFingerprint(contentFingerprint(input.content), id);
+        if (exact.length > 0) {
+          throw new ApiError("Outro prompt já tem o conteúdo desta versão.", 409, {}, { code: "EXACT_DUPLICATE" });
+        }
+        try {
+          const updated = await options.repository.update(id, input, now(), { restoredVersion: version });
+          if (!updated) throw new ApiError("Prompt não encontrado.", 404);
+          return json({ item: updated, restoredVersion: version });
+        } catch (error) {
+          if (error instanceof Error && error.message.includes("UNIQUE constraint failed")) {
+            throw new ApiError("Outro prompt já tem o conteúdo desta versão.", 409, {}, { code: "EXACT_DUPLICATE" });
+          }
+          throw error;
+        }
+      }
+
       const publicMatch = path.match(/^\/api\/prompts\/([^/]+)$/);
       if (publicMatch) {
         const id = publicMatch[1];
@@ -423,6 +484,58 @@ export function createApiHandler(options: ApiOptions): (request: Request) => Pro
           return json({ items: entries });
         }
         if (path === "/api/admin/audit") return methodNotAllowed(["GET"]);
+
+        if (path === "/api/admin/export") {
+          if (method !== "GET") return methodNotAllowed(["GET"]);
+          const status = parseStatus(url.searchParams.get("status"));
+          const format = url.searchParams.get("format") ?? "json";
+          if (format !== "json" && format !== "markdown") {
+            throw new ApiError("Formato inválido. Use json ou markdown.", 400);
+          }
+          const exportedAt = now();
+          const prompts = await collectPrompts(options.repository, status);
+          const date = new Date(exportedAt).toISOString().slice(0, 10);
+          const extension = format === "json" ? "json" : "md";
+          const headers = {
+            "Content-Type": format === "json" ? "application/json; charset=utf-8" : "text/markdown; charset=utf-8",
+            "Content-Disposition": `attachment; filename="banco-de-prompts-${date}.${extension}"`,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          };
+          const body = format === "json"
+            ? JSON.stringify(toExportFile(prompts, status, exportedAt), null, 2)
+            : toMarkdown(prompts, exportedAt);
+          return new Response(body, { status: 200, headers });
+        }
+
+        if (path === "/api/admin/import") {
+          if (method !== "POST") return methodNotAllowed(["POST"]);
+          const dryRun = url.searchParams.get("dryRun") === "true";
+          const plan = await planImport(options.repository, await readJson(request, IMPORT_MAX_BYTES));
+          let created = 0;
+          if (!dryRun) {
+            const importedAt = now();
+            for (const item of plan.ready) {
+              try {
+                await options.repository.create(item.input, importedAt, { actor: "admin", source: "import" });
+                created++;
+              } catch (error) {
+                if (error instanceof Error && error.message.includes("UNIQUE constraint failed")) {
+                  plan.skipped.push({ index: item.index, title: item.input.title, reason: "Já existe no acervo." });
+                  continue;
+                }
+                throw error;
+              }
+            }
+          }
+          return json({
+            dryRun,
+            ready: plan.ready.length,
+            created,
+            skipped: plan.skipped,
+            invalid: plan.invalid,
+          });
+        }
 
         if (path === "/api/admin/alerts") {
           if (method !== "GET") return methodNotAllowed(["GET"]);

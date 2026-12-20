@@ -193,6 +193,18 @@ const markup = `<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
         </form>
       </section>
     </dialog>
+    <dialog class="duplicate-dialog history-dialog" id="history-dialog" aria-labelledby="history-dialog-title" aria-describedby="history-dialog-description">
+      <section class="duplicate-dialog-panel">
+        <header class="duplicate-dialog-header">
+          <div><p class="eyebrow">Histórico</p><h2 id="history-dialog-title">Versões anteriores</h2></div>
+          <button class="icon-button" id="close-history-dialog" type="button" aria-label="Fechar histórico"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+        </header>
+        <p class="duplicate-dialog-message" id="history-dialog-description">Cada edição guarda a versão anterior do prompt. Restaurar uma versão também é uma edição pública e fica registrado na auditoria.</p>
+        <p class="library-feedback" id="history-feedback" role="status" aria-live="polite"></p>
+        <ol class="history-list" id="history-list"></ol>
+        <div class="history-preview" id="history-preview" hidden></div>
+      </section>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <button class="back-to-top" id="back-to-top" type="button" aria-label="Voltar ao topo" title="Voltar ao topo" hidden>

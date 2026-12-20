@@ -842,3 +842,222 @@ describe("alerta de exclusão em massa", () => {
     expect(await alerts()).toMatchObject({ triggered: false, count: 9 });
   });
 });
+
+describe("exportação e importação do acervo", () => {
+  async function exportFile(query = "") {
+    const response = await handler(new Request(`http://localhost/api/admin/export${query}`, { headers: adminHeaders }));
+    return response;
+  }
+
+  async function importFile(body: unknown, dryRun = false) {
+    const response = await handler(
+      new Request(`http://localhost/api/admin/import${dryRun ? "?dryRun=true" : ""}`, {
+        method: "POST",
+        headers: { ...adminHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+    return {
+      status: response.status,
+      payload: (await response.json()) as {
+        dryRun: boolean;
+        ready: number;
+        created: number;
+        skipped: Array<{ index: number; reason: string }>;
+        invalid: Array<{ index: number; reason: string }>;
+        error?: string;
+      },
+    };
+  }
+
+  test("exige a chave administrativa", async () => {
+    expect((await handler(new Request("http://localhost/api/admin/export"))).status).toBe(401);
+    expect(
+      (await handler(new Request("http://localhost/api/admin/import", { method: "POST", body: "{}" }))).status,
+    ).toBe(401);
+  });
+
+  test("exporta os ativos em JSON com cabeçalho de download", async () => {
+    await createPrompt();
+    const trashed = await createPrompt({ title: "Planejamento", content: "Organize as tarefas." });
+    await handler(new Request(`http://localhost/api/prompts/${trashed.payload.item.id}`, { method: "DELETE" }));
+
+    const response = await exportFile();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Disposition")).toMatch(/attachment; filename="banco-de-prompts-\d{4}-\d{2}-\d{2}\.json"/);
+    const file = (await response.json()) as { format: string; version: number; count: number; items: Array<{ title: string }> };
+    expect(file).toMatchObject({ format: "banco-de-prompts", version: 1, count: 1 });
+    expect(file.items.map((item) => item.title)).toEqual(["Revisão de código"]);
+
+    const all = (await (await exportFile("?status=all")).json()) as { count: number };
+    expect(all.count).toBe(2);
+  });
+
+  test("exporta em Markdown sem quebrar blocos com crases", async () => {
+    await createPrompt({ content: "Use ```ts\nconst a = 1;\n``` como exemplo." });
+    const response = await exportFile("?format=markdown");
+    expect(response.headers.get("Content-Type")).toContain("text/markdown");
+    const markdown = await response.text();
+    expect(markdown).toContain("## Revisão de código");
+    expect(markdown).toContain("````\nUse ```ts");
+  });
+
+  test("rejeita formato desconhecido", async () => {
+    expect((await exportFile("?format=csv")).status).toBe(400);
+  });
+
+  test("prévia não grava e a importação ignora duplicados e itens inválidos", async () => {
+    await createPrompt();
+    const exported = (await (await exportFile()).json()) as { items: unknown[] };
+    const file = {
+      format: "banco-de-prompts",
+      version: 1,
+      items: [
+        ...exported.items,
+        { title: "Plano semanal", content: "Organize a semana em blocos.", category: "Produtividade", tags: [] },
+        { title: "Plano repetido", content: "organize   a semana em blocos.", category: "Produtividade" },
+        { title: "x", content: "", category: "Teste" },
+      ],
+    };
+
+    const preview = await importFile(file, true);
+    expect(preview.status).toBe(200);
+    expect(preview.payload).toMatchObject({ dryRun: true, ready: 1, created: 0 });
+    expect(preview.payload.skipped.map((item) => item.index)).toEqual([0, 2]);
+    expect(preview.payload.invalid.map((item) => item.index)).toEqual([3]);
+
+    const listBefore = (await (await handler(new Request("http://localhost/api/prompts"))).json()) as { items: unknown[] };
+    expect(listBefore.items).toHaveLength(1);
+
+    const result = await importFile(file);
+    expect(result.payload).toMatchObject({ dryRun: false, ready: 1, created: 1 });
+
+    const list = (await (await handler(new Request("http://localhost/api/prompts?q=semana"))).json()) as {
+      items: Array<{ title: string; tags: string[] }>;
+    };
+    expect(list.items.map((item) => item.title)).toEqual(["Plano semanal"]);
+    expect(list.items[0]?.tags.length).toBeGreaterThan(0);
+
+    const audit = (await (await handler(new Request("http://localhost/api/admin/audit", { headers: adminHeaders }))).json()) as {
+      items: Array<{ action: string; actor: string; details: { source?: string } }>;
+    };
+    expect(audit.items[0]).toMatchObject({ action: "create", actor: "admin", details: { source: "import" } });
+
+    const again = await importFile(file);
+    expect(again.payload.created).toBe(0);
+  });
+
+  test("rejeita arquivo de outro formato ou grande demais", async () => {
+    expect((await importFile({ items: [] })).status).toBe(400);
+    const tooMany = {
+      format: "banco-de-prompts",
+      version: 1,
+      items: Array.from({ length: 201 }, (_, index) => ({ title: `Item ${index}`, content: "x", category: "Teste" })),
+    };
+    const response = await importFile(tooMany);
+    expect(response.status).toBe(400);
+    expect(response.payload.error).toContain("200");
+  });
+});
+
+describe("histórico de versões", () => {
+  async function edit(id: string, overrides: Record<string, unknown>) {
+    return handler(
+      new Request(`http://localhost/api/prompts/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Revisão de código",
+          description: "Uma revisão objetiva",
+          content: "Revise o código e aponte melhorias.",
+          category: "Engenharia",
+          ...overrides,
+        }),
+      }),
+    );
+  }
+
+  async function versions(id: string) {
+    const response = await handler(new Request(`http://localhost/api/prompts/${id}/versions`));
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { items: Array<{ version: number; title: string }> }).items;
+  }
+
+  test("prompt sem edição não tem versões anteriores", async () => {
+    const created = await createPrompt();
+    expect(await versions(created.payload.item.id)).toEqual([]);
+  });
+
+  test("cada edição guarda a versão anterior, da mais recente para a mais antiga", async () => {
+    const created = await createPrompt();
+    const id = created.payload.item.id;
+    expect((await edit(id, { title: "Revisão v2", content: "Conteúdo da segunda versão." })).status).toBe(200);
+    expect((await edit(id, { title: "Revisão v3", content: "Conteúdo da terceira versão." })).status).toBe(200);
+
+    expect((await versions(id)).map((item) => [item.version, item.title])).toEqual([
+      [2, "Revisão v2"],
+      [1, "Revisão de código"],
+    ]);
+
+    const response = await handler(new Request(`http://localhost/api/prompts/${id}/versions/1`));
+    const payload = (await response.json()) as { item: { content: string; tags: string[] } };
+    expect(payload.item.content).toBe("Revise o código e aponte melhorias.");
+    expect(payload.item.tags).toEqual(["engenharia", "revisão"]);
+  });
+
+  test("restaura uma versão, guarda a atual e registra na auditoria", async () => {
+    const created = await createPrompt();
+    const id = created.payload.item.id;
+    await edit(id, { title: "Revisão v2", content: "Conteúdo da segunda versão." });
+
+    const response = await handler(
+      new Request(`http://localhost/api/prompts/${id}/versions/1/restore`, { method: "POST" }),
+    );
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as { item: { title: string; content: string }; restoredVersion: number };
+    expect(payload.restoredVersion).toBe(1);
+    expect(payload.item).toMatchObject({ title: "Revisão de código", content: "Revise o código e aponte melhorias." });
+
+    expect((await versions(id)).map((item) => item.title)).toEqual(["Revisão v2", "Revisão de código"]);
+
+    const audit = (await (await handler(new Request("http://localhost/api/admin/audit", { headers: adminHeaders }))).json()) as {
+      items: Array<{ action: string; details: { restoredVersion?: number } }>;
+    };
+    expect(audit.items[0]).toMatchObject({ action: "update", details: { restoredVersion: 1 } });
+  });
+
+  test("bloqueia restauração quando outro prompt já tem aquele conteúdo", async () => {
+    const created = await createPrompt();
+    const id = created.payload.item.id;
+    await edit(id, { content: "Conteúdo novo do primeiro prompt." });
+    await createPrompt({ title: "Outro prompt", content: "Revise o código e aponte melhorias." });
+
+    const response = await handler(
+      new Request(`http://localhost/api/prompts/${id}/versions/1/restore`, { method: "POST" }),
+    );
+    expect(response.status).toBe(409);
+  });
+
+  test("responde 404 para versão inexistente ou prompt na lixeira e 400 para versão inválida", async () => {
+    const created = await createPrompt();
+    const id = created.payload.item.id;
+    expect((await handler(new Request(`http://localhost/api/prompts/${id}/versions/9`))).status).toBe(404);
+    expect((await handler(new Request(`http://localhost/api/prompts/${id}/versions/abc`))).status).toBe(400);
+    await handler(new Request(`http://localhost/api/prompts/${id}`, { method: "DELETE" }));
+    expect((await handler(new Request(`http://localhost/api/prompts/${id}/versions`))).status).toBe(404);
+  });
+
+  test("exclusão definitiva apaga também as versões", async () => {
+    const created = await createPrompt();
+    const id = created.payload.item.id;
+    await edit(id, { content: "Segunda versão." });
+    await handler(new Request(`http://localhost/api/prompts/${id}`, { method: "DELETE" }));
+    await handler(new Request(`http://localhost/api/admin/prompts/${id}`, { method: "DELETE", headers: adminHeaders }));
+
+    const remaining = await database.execute({
+      sql: "SELECT COUNT(*) AS count FROM prompt_versions WHERE prompt_id = ?",
+      args: [id],
+    });
+    expect(Number((remaining.rows[0] as unknown as { count: number }).count)).toBe(0);
+  });
+});

@@ -4,7 +4,7 @@ title: "Roadmap do Banco de Prompts"
 description: "Etapas planejadas e critérios de conclusão após o scaffold."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-18"
+updated: "2026-12-20"
 ---
 
 # Roadmap
@@ -76,13 +76,13 @@ updated: "2026-12-18"
 
 ## Etapa 6 — acervo portátil e histórico
 
-**Estado:** planejada.
+**Estado:** implementada no código local. Importação e exportação ([guia](14-importacao-exportacao.md)) e histórico de versões ([banco](08-banco-turso.md#histórico-de-versões)); aguarda a migration `005` e a publicação.
 
-- Exportar o acervo ativo (ou o resultado de um filtro) em JSON e Markdown.
-- Importar um arquivo JSON pelo painel admin, com validação e checagem de duplicidade.
-- Usar a exportação como base da rotina de backup.
-- Guardar as versões anteriores de cada prompt a cada edição (nova migration).
-- Exibir o histórico de versões e permitir restaurar uma versão anterior, com auditoria.
+- Exportar o acervo (ativos ou com a lixeira) em JSON e Markdown. **Implementado.**
+- Importar um arquivo JSON pelo painel admin, com prévia, validação e checagem exata de duplicidade. **Implementado.**
+- Usar a exportação como base da rotina de backup. **Backup manual documentado**; rotina automática pendente.
+- Guardar as versões anteriores de cada prompt a cada edição (migration `005`). **Implementado.**
+- Exibir o histórico de versões e permitir restaurar uma versão anterior, com auditoria. **Implementado.**
 
 **Conclusão:** o acervo pode ser levado para fora e recuperado, e nenhuma edição apaga o conteúdo anterior.
 

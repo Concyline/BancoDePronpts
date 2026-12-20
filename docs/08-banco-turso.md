@@ -4,7 +4,7 @@ title: "Banco Turso e migrations"
 description: "Schema, migrations, edição, exclusão lógica e retenção dos prompts."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-16"
+updated: "2026-12-20"
 ---
 
 # Banco Turso e migrations
@@ -41,6 +41,8 @@ A migration `003_expand_prompt_audit_for_edits.sql` preserva o histórico e ampl
 
 A migration `004_create_rate_limits.sql` cria a tabela `rate_limits`, com os contadores do rate limit por janela fixa. A chave combina a ação e o hash SHA-256 do IP; o IP em texto puro não é gravado. O cron diário apaga contadores com mais de 24 horas. Detalhes no [ADR-010](decisoes/010-rate-limit-turso.md).
 
+A migration `005_create_prompt_versions.sql` cria a tabela `prompt_versions`, usada pelo histórico de versões.
+
 Para aplicar no Turso remoto:
 
 ```powershell
@@ -75,6 +77,17 @@ bun run db:backfill
 | `created_at` | `INTEGER` | Timestamp em milissegundos |
 | `updated_at` | `INTEGER` | Última alteração |
 | `deleted_at` | `INTEGER NULL` | `NULL` significa ativo |
+
+## Histórico de versões
+
+A cada edição (`PATCH /api/prompts/:id` ou restauração de versão), o repositório grava o estado **anterior** do prompt em `prompt_versions`, na mesma transação da edição:
+
+- `version` é sequencial por prompt (1, 2, 3…); a versão atual continua só em `prompts`.
+- `created_at` é quando aquela versão passou a valer e `replaced_at` é quando foi substituída.
+- São mantidas as 50 versões mais recentes por prompt; as mais antigas são descartadas.
+- Restaurar uma versão é uma edição pública: guarda a versão atual no histórico, passa pela checagem exata de duplicidade (sem Jev), conta no rate limit de edição e registra `update` na auditoria com `restoredVersion`. As tags da versão são reaproveitadas, sem chamar o DeepSeek.
+- A exclusão definitiva e o expurgo da lixeira apagam também as versões do prompt.
+- Prompts editados antes da migration `005` não têm histórico das edições antigas.
 
 ## Soft delete
 
