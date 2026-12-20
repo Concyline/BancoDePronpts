@@ -4,7 +4,7 @@ title: "Índice da documentação"
 description: "Mapa do conhecimento disponível sobre o Banco de Prompts."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-18"
+updated: "2026-12-20"
 ---
 
 # Documentação
@@ -53,4 +53,4 @@ Siga o [guia da Vercel](04-deploy-vercel.md) e execute a lista de verificação 
 
 ### Planejamento
 
-Consulte o [roadmap](05-roadmap.md). Cadastro, edição, manutenção, filtros e rate limit já estão implementados; moderação, alertas de exclusão em massa, observabilidade e backup são as próximas etapas.
+Consulte o [roadmap](05-roadmap.md). Cadastro, edição, manutenção, filtros, rate limit, alertas de exclusão em massa, importação/exportação e histórico de versões já estão implementados; moderação, observabilidade, backup automático e desempenho são as próximas etapas.
