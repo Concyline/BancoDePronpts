@@ -85,7 +85,7 @@ O **Deployment Protection/SSO** foi desativado após configurar `TURSO_AUTH_TOKE
 4. Execute o deploy e use a URL de **Preview** para homologação.
 5. Promova para produção somente após a validação.
 
-O projeto ainda não está inicializado como repositório Git neste ambiente. A publicação atual foi feita pela CLI.
+O código está no GitHub em `Concyline/BancoDePronpts`; a integração com Git é o caminho recomendado para publicar a partir da `main`.
 
 ## Opção 2 — Vercel CLI
 

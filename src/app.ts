@@ -1,9 +1,8 @@
-import { join, resolve, sep } from "node:path";
+import { resolve, sep } from "node:path";
 
 export interface AppOptions {
   staticDir: string;
   development?: boolean;
-  transpileClient?: (source: string) => string;
   bundleClient?: (name: string) => Promise<string>;
   apiHandler?: (request: Request) => Promise<Response>;
 }
@@ -90,7 +89,7 @@ export function createHandler(options: AppOptions): (request: Request) => Promis
     const isClientEntry =
       options.development &&
       (pathname === "/main.js" || pathname === "/admin.js") &&
-      Boolean(options.bundleClient || options.transpileClient);
+      Boolean(options.bundleClient);
 
     if (isClientEntry && options.bundleClient) {
       const name = pathname === "/admin.js" ? "admin" : "main";
@@ -101,17 +100,11 @@ export function createHandler(options: AppOptions): (request: Request) => Promis
       });
     }
 
-    let filePath: string;
-    if (isClientEntry) {
-      const name = pathname === "/admin.js" ? "admin" : "main";
-      filePath = join(import.meta.dir, "client", `${name}.tsx`);
-    } else {
-      filePath = resolve(staticDirectory, `.${pathname}`);
-      const isInsideStaticDirectory =
-        filePath === staticDirectory || filePath.startsWith(`${staticDirectory}${sep}`);
-      if (!isInsideStaticDirectory) {
-        return response("Não encontrado.", 404, { "Cache-Control": cacheControl });
-      }
+    const filePath = resolve(staticDirectory, `.${pathname}`);
+    const isInsideStaticDirectory =
+      filePath === staticDirectory || filePath.startsWith(`${staticDirectory}${sep}`);
+    if (!isInsideStaticDirectory) {
+      return response("Não encontrado.", 404, { "Cache-Control": cacheControl });
     }
 
     let file = Bun.file(filePath);
@@ -121,15 +114,8 @@ export function createHandler(options: AppOptions): (request: Request) => Promis
 
     const headers = new Headers({
       "Cache-Control": cacheControl,
-      "Content-Type": isClientEntry
-        ? "text/javascript; charset=utf-8"
-        : (contentTypes[filePath.slice(filePath.lastIndexOf("."))] ?? "application/octet-stream"),
+      "Content-Type": contentTypes[filePath.slice(filePath.lastIndexOf("."))] ?? "application/octet-stream",
     });
-
-    if (isClientEntry && options.transpileClient) {
-      const source = await file.text();
-      return response(method === "HEAD" ? null : options.transpileClient(source), 200, headers);
-    }
 
     if (method === "HEAD") {
       headers.set("Content-Length", String(file.size));
