@@ -63,12 +63,12 @@ updated: "2026-12-20"
 
 ## Etapa 5 — refinamento
 
-**Estado:** em andamento. Rate limit e alertas de exclusão em massa estão implementados no código; os demais itens seguem planejados.
+**Estado:** em andamento. Rate limit, alertas de exclusão em massa e a revisão de acessibilidade das telas novas estão no código; os demais itens seguem planejados.
 
 - Rate limit para cadastro e exclusão pública. **Implementado no código local** ([ADR-010](decisoes/010-rate-limit-turso.md)); aguarda a migration `004` e a publicação.
 - Alertas de exclusões em massa. **Implementado no código local**: o painel admin avisa quando há 10 ou mais exclusões públicas em 60 minutos e permite restaurá-las em lote.
 - Moderação (fila de revisão e denúncias).
-- Revisão de acessibilidade.
+- Revisão de acessibilidade. **Telas novas revisadas no código local** (alerta de exclusão em massa, importar e exportar, histórico de versões); ver [design system](12-design-system-wcag.md#telas-novas-da-etapa-5-e-6).
 - Métricas e observabilidade proporcionais ao produto.
 - Ajustes de desempenho.
 - Backup e política de retenção.

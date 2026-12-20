@@ -412,6 +412,7 @@ let importPayload: unknown = null;
 async function downloadExport(format: "json" | "markdown", button: HTMLButtonElement): Promise<void> {
   if (!adminKey) return;
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   try {
     const response = await fetch(
       `/api/admin/export?format=${format}&status=${encodeURIComponent(exportStatus.value)}`,
@@ -436,6 +437,7 @@ async function downloadExport(format: "json" | "markdown", button: HTMLButtonEle
     showToast(toast, error instanceof Error ? error.message : "Falha na exportação.", "error");
   } finally {
     button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 }
 
@@ -454,16 +456,23 @@ function describeImport(result: ImportResult): string {
   return `${parts.join(", ")}.`;
 }
 
+function markImportInvalid(message: string): void {
+  importPayload = null;
+  importFile.setAttribute("aria-invalid", "true");
+  importResult.textContent = message;
+}
+
 importFile.addEventListener("change", async () => {
   importPayload = null;
   importSubmit.disabled = true;
+  importFile.removeAttribute("aria-invalid");
   importResult.textContent = "";
   const file = importFile.files?.[0];
   if (!file) return;
   try {
     importPayload = JSON.parse(await file.text()) as unknown;
   } catch {
-    importResult.textContent = "O arquivo não é um JSON válido.";
+    markImportInvalid("O arquivo não é um JSON válido.");
     return;
   }
   importResult.textContent = "Verificando o arquivo…";
@@ -474,9 +483,9 @@ importFile.addEventListener("change", async () => {
     });
     importResult.textContent = describeImport(preview);
     importSubmit.disabled = preview.ready === 0;
+    if (preview.ready === 0) importFile.setAttribute("aria-invalid", "true");
   } catch (error) {
-    importPayload = null;
-    importResult.textContent = error instanceof Error ? error.message : "Não foi possível ler o arquivo.";
+    markImportInvalid(error instanceof Error ? error.message : "Não foi possível ler o arquivo.");
   }
 });
 
@@ -498,7 +507,9 @@ importSubmit.addEventListener("click", async () => {
     await Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
   } catch (error) {
     importSubmit.disabled = false;
-    showToast(toast, error instanceof Error ? error.message : "Falha na importação.", "error");
+    const message = error instanceof Error ? error.message : "Falha na importação.";
+    importResult.textContent = message;
+    showToast(toast, message, "error");
   }
 });
 
