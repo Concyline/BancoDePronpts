@@ -4,7 +4,7 @@ title: "Deploy e homologação na Vercel"
 description: "Configuração e procedimento para publicar o scaffold em uma URL de homologação."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-16"
+updated: "2026-12-20"
 ---
 
 # Deploy e homologação na Vercel
@@ -68,6 +68,8 @@ Nenhuma dessas credenciais deve ter prefixo de variável pública, ser impressa 
 Configure também `CRON_SECRET` como segredo no ambiente Production da Vercel. O cron diário chama `/api/cron/purge-trash` com esse valor no cabeçalho Bearer; sem ele, o endpoint não executa a exclusão.
 
 Antes de publicar as mudanças de edição e auditoria, aplique a migration `003` no banco com `bun run db:migrate`.
+
+Antes de publicar o histórico de versões, aplique a migration `005` com `bun run db:migrate`. Sem a tabela `prompt_versions`, as edições falham.
 
 Antes de publicar o rate limit, aplique a migration `004` da mesma forma. Sem a tabela `rate_limits`, a API continua funcionando, mas sem limitar requisições, e registra o erro no log da função.
 

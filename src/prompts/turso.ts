@@ -3,6 +3,7 @@ import { createClient, type Client, type ResultSet } from "@libsql/client";
 import { contentFingerprint } from "./fingerprint.js";
 import type {
   AuditRecord,
+  CreateOrigin,
   CreatePromptInput,
   PromptListOptions,
   PromptListResult,
@@ -11,12 +12,16 @@ import type {
   PromptRecord,
   PromptRepository,
   PromptStats,
+  PromptVersion,
+  PromptVersionSummary,
   RecentPublicDeletions,
 } from "./types.js";
 
 const RETENTION_PURGE_BATCH_SIZE = 100;
 const FACET_CATEGORY_LIMIT = 50;
 const FACET_TAG_LIMIT = 30;
+/** Versões anteriores guardadas por prompt; as mais antigas são descartadas. */
+export const MAX_PROMPT_VERSIONS = 50;
 
 export const DEFAULT_TURSO_DATABASE_URL =
   "libsql://banco-de-prompts-concyline.aws-sa-east-1.turso.io";
@@ -255,7 +260,11 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
       return rowsOf(fallback).map(mapPrompt);
     },
 
-    async create(input: CreatePromptInput, createdAt: number): Promise<PromptRecord> {
+    async create(
+      input: CreatePromptInput,
+      createdAt: number,
+      origin: CreateOrigin = { actor: "public" },
+    ): Promise<PromptRecord> {
       const prompt: PromptRecord = {
         id: randomUUID(),
         ...input,
@@ -287,8 +296,13 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
           },
           {
             sql: `INSERT INTO prompt_audit (prompt_id, action, actor, created_at, details)
-                  VALUES (?, 'create', 'public', ?, ?)`,
-            args: [prompt.id, createdAt, JSON.stringify({ title: prompt.title })],
+                  VALUES (?, 'create', ?, ?, ?)`,
+            args: [
+              prompt.id,
+              origin.actor,
+              createdAt,
+              JSON.stringify({ title: prompt.title, ...(origin.source ? { source: origin.source } : {}) }),
+            ],
           },
         ],
         "write",
@@ -296,7 +310,12 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
       return prompt;
     },
 
-    async update(id: string, input: CreatePromptInput, updatedAt: number): Promise<PromptRecord | null> {
+    async update(
+      id: string,
+      input: CreatePromptInput,
+      updatedAt: number,
+      auditDetails: Record<string, unknown> = {},
+    ): Promise<PromptRecord | null> {
       const database = db();
       const transaction = await database.transaction("write");
 
@@ -318,6 +337,30 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
           updatedAt,
         };
         await transaction.batch([
+          {
+            // Guarda o estado anterior como nova versão antes de sobrescrever.
+            sql: `INSERT INTO prompt_versions
+                    (prompt_id, version, title, description, content, category, tags, created_at, replaced_at)
+                  SELECT ?, COALESCE(MAX(version), 0) + 1, ?, ?, ?, ?, ?, ?, ?
+                  FROM prompt_versions WHERE prompt_id = ?`,
+            args: [
+              id,
+              existing.title,
+              existing.description,
+              existing.content,
+              existing.category,
+              JSON.stringify(existing.tags),
+              existing.updatedAt,
+              updatedAt,
+              id,
+            ],
+          },
+          {
+            sql: `DELETE FROM prompt_versions
+                  WHERE prompt_id = ?
+                    AND version <= (SELECT MAX(version) FROM prompt_versions WHERE prompt_id = ?) - ?`,
+            args: [id, id, MAX_PROMPT_VERSIONS],
+          },
           {
             sql: "DELETE FROM prompt_fingerprints WHERE prompt_id = ?",
             args: [id],
@@ -350,6 +393,7 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
                 title: updated.title,
                 category: updated.category,
                 previousTitle: existing.title,
+                ...auditDetails,
               }),
             ],
           },
@@ -403,6 +447,7 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
       await database.batch(
         [
           { sql: "DELETE FROM prompt_fingerprints WHERE prompt_id = ?", args: [id] },
+          { sql: "DELETE FROM prompt_versions WHERE prompt_id = ?", args: [id] },
           { sql: "DELETE FROM prompts WHERE id = ? AND deleted_at IS NOT NULL", args: [id] },
           {
             sql: `INSERT INTO prompt_audit (prompt_id, action, actor, created_at, details)
@@ -444,6 +489,11 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
             args: [cutoff, RETENTION_PURGE_BATCH_SIZE],
           },
           {
+            sql: `DELETE FROM prompt_versions
+                  WHERE prompt_id IN (${expiredPromptIds})`,
+            args: [cutoff, RETENTION_PURGE_BATCH_SIZE],
+          },
+          {
             sql: `DELETE FROM prompts
                   WHERE id IN (${expiredPromptIds})
                     AND deleted_at IS NOT NULL
@@ -452,13 +502,49 @@ export function createTursoRepository(options: TursoRepositoryOptions): PromptRe
           },
         ]);
         await transaction.commit();
-        return results[2]?.rowsAffected ?? 0;
+        return results[3]?.rowsAffected ?? 0;
       } catch (error) {
         if (!transaction.closed) await transaction.rollback();
         throw error;
       } finally {
         transaction.close();
       }
+    },
+
+    async listVersions(promptId: string): Promise<PromptVersionSummary[]> {
+      const result = await db().execute({
+        sql: `SELECT version, title, category, created_at, replaced_at
+              FROM prompt_versions WHERE prompt_id = ?
+              ORDER BY version DESC`,
+        args: [promptId],
+      });
+      return (result.rows as unknown as Array<Record<string, unknown>>).map((row) => ({
+        version: Number(row.version),
+        title: String(row.title),
+        category: String(row.category),
+        createdAt: Number(row.created_at),
+        replacedAt: Number(row.replaced_at),
+      }));
+    },
+
+    async getVersion(promptId: string, version: number): Promise<PromptVersion | null> {
+      const result = await db().execute({
+        sql: "SELECT * FROM prompt_versions WHERE prompt_id = ? AND version = ?",
+        args: [promptId, version],
+      });
+      const row = result.rows[0] as unknown as Record<string, unknown> | undefined;
+      if (!row) return null;
+      return {
+        promptId,
+        version: Number(row.version),
+        title: String(row.title),
+        description: String(row.description),
+        content: String(row.content),
+        category: String(row.category),
+        tags: parseTags(String(row.tags)),
+        createdAt: Number(row.created_at),
+        replacedAt: Number(row.replaced_at),
+      };
     },
 
     async recentPublicDeletions(since: number, limit: number): Promise<RecentPublicDeletions> {

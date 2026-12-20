@@ -67,6 +67,29 @@ export interface RecentPublicDeletions {
   promptIds: string[];
 }
 
+export interface PromptVersionSummary {
+  version: number;
+  title: string;
+  category: string;
+  /** Quando esta versão passou a valer. */
+  createdAt: number;
+  /** Quando esta versão foi substituída por uma edição. */
+  replacedAt: number;
+}
+
+export interface PromptVersion extends PromptVersionSummary {
+  promptId: string;
+  description: string;
+  content: string;
+  tags: string[];
+}
+
+/** Quem originou o cadastro, para a auditoria. O padrão é o cadastro público. */
+export interface CreateOrigin {
+  actor: "public" | "admin";
+  source?: string;
+}
+
 export interface PromptRepository {
   list(options: PromptListOptions): Promise<PromptListResult>;
   stats(): Promise<PromptStats>;
@@ -78,8 +101,15 @@ export interface PromptRepository {
     limit: number,
     excludePromptId?: string,
   ): Promise<PromptRecord[]>;
-  create(input: CreatePromptInput, createdAt: number): Promise<PromptRecord>;
-  update(id: string, input: CreatePromptInput, updatedAt: number): Promise<PromptRecord | null>;
+  create(input: CreatePromptInput, createdAt: number, origin?: CreateOrigin): Promise<PromptRecord>;
+  update(
+    id: string,
+    input: CreatePromptInput,
+    updatedAt: number,
+    auditDetails?: Record<string, unknown>,
+  ): Promise<PromptRecord | null>;
+  listVersions(promptId: string): Promise<PromptVersionSummary[]>;
+  getVersion(promptId: string, version: number): Promise<PromptVersion | null>;
   softDelete(id: string, deletedAt: number): Promise<{ prompt: PromptRecord; changed: boolean } | null>;
   restore(id: string, restoredAt: number): Promise<{ prompt: PromptRecord; changed: boolean } | null>;
   permanentDelete(id: string, deletedAt: number): Promise<PromptRecord | null>;

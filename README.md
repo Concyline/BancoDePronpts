@@ -6,7 +6,7 @@ version: "0.1.0"
 status: "active"
 stack: ["Bun", "TypeScript", "Turso", "Vercel", "OpenCode Go"]
 created: "2026-11-27"
-updated: "2026-12-18"
+updated: "2026-12-20"
 ---
 
 # Banco de Prompts
@@ -20,10 +20,12 @@ Não há login: qualquer visitante pode consultar, cadastrar, editar e excluir l
 - Biblioteca pública paginada por cursor, com contadores e estados de carregamento, vazio e erro.
 - Busca por significado com Jev 1.14 e fallback textual quando o modelo não responde, exibindo o percentual de aproximação dos resultados aprovados pelo Jev.
 - Cadastro e edição com validação de duplicidade exata (SHA-256) e semântica.
+- Histórico de versões de cada prompt, com restauração de versões anteriores.
 - Filtros da biblioteca por categoria e tag.
 - Tags automáticas geradas por DeepSeek V4.1 Flash 1017, com fallback local.
 - Exclusão lógica (soft delete), lixeira administrativa, restauração e exclusão definitiva.
 - Alerta de exclusões públicas em massa no painel admin, com restauração em lote.
+- Exportação do acervo em JSON ou Markdown e importação em lote pelo painel admin.
 - Expurgo automático da lixeira após 30 dias, protegido por segredo e executado por cron diário.
 - Trilha de auditoria de criação, edição, exclusão, restauração e expurgo.
 - Interface responsiva, temas claro e escuro, foco visível e alvos de toque de 44 px.
@@ -51,7 +53,7 @@ Não há ORM. A interface usa React 19 como camada de montagem, em transição a
 .
 ├── public/          # HTML, CSS, favicon e robots.txt
 ├── api/             # Entrada da função na Vercel
-├── migrations/      # Schema evoluído do banco (001, 002, 003)
+├── migrations/      # Schema evoluído do banco (001 a 005)
 ├── src/
 │   ├── api.ts       # Rotas públicas, administrativas e de cron
 │   ├── app.ts       # Arquivos estáticos e integração com a API
@@ -124,7 +126,7 @@ Outros comandos úteis: `bun run db:migrate` aplica as migrations, `bun run db:b
 
 ## Banco de dados
 
-As migrações ficam em `migrations/`: `001` cria `prompts`, `prompt_audit` e índices; `002` adiciona impressões digitais para duplicidade exata; `003` amplia a auditoria para edições e expurgos. Elas usam `CREATE TABLE IF NOT EXISTS` e podem ser reaplicadas. Alterações futuras devem usar um novo arquivo numerado.
+As migrações ficam em `migrations/`: `001` cria `prompts`, `prompt_audit` e índices; `002` adiciona impressões digitais para duplicidade exata; `003` amplia a auditoria para edições e expurgos; `004` cria os contadores do rate limit; `005` cria o histórico de versões. Elas usam `CREATE TABLE IF NOT EXISTS` e podem ser reaplicadas. Alterações futuras devem usar um novo arquivo numerado.
 
 ```powershell
 bun run db:migrate
@@ -135,9 +137,9 @@ Os testes usam Turso em memória e não tocam o banco remoto.
 
 ## Rotas da API
 
-Públicas: `GET /api/prompts` (com `q`, `category`, `tag` e `cursor`), `GET /api/prompts/summary`, `GET /api/prompts/facets`, `POST /api/prompts/search`, `POST /api/prompts/check-duplicate`, `POST /api/prompts`, `GET /api/prompts/:id`, `PATCH /api/prompts/:id`, `DELETE /api/prompts/:id` e `GET /api/health`.
+Públicas: `GET /api/prompts` (com `q`, `category`, `tag` e `cursor`), `GET /api/prompts/summary`, `GET /api/prompts/facets`, `POST /api/prompts/search`, `POST /api/prompts/check-duplicate`, `POST /api/prompts`, `GET /api/prompts/:id`, `PATCH /api/prompts/:id`, `DELETE /api/prompts/:id`, `GET /api/prompts/:id/versions`, `GET /api/prompts/:id/versions/:version`, `POST /api/prompts/:id/versions/:version/restore` e `GET /api/health`.
 
-Administrativas (exigem `Authorization: Bearer <ADMIN_KEY>`): `GET /api/admin/summary`, `GET /api/admin/prompts?status=`, `POST /api/admin/prompts/:id/restore`, `DELETE /api/admin/prompts/:id`, `GET /api/admin/audit`, `GET /api/admin/alerts` e `POST /api/admin/alerts/mass-deletion/restore`.
+Administrativas (exigem `Authorization: Bearer <ADMIN_KEY>`): `GET /api/admin/summary`, `GET /api/admin/prompts?status=`, `POST /api/admin/prompts/:id/restore`, `DELETE /api/admin/prompts/:id`, `GET /api/admin/audit`, `GET /api/admin/export`, `POST /api/admin/import`, `GET /api/admin/alerts` e `POST /api/admin/alerts/mass-deletion/restore`.
 
 Operacional (exige `Authorization: Bearer <CRON_SECRET>`): `GET /api/cron/purge-trash`.
 
@@ -230,4 +232,5 @@ O índice completo está em [docs/README.md](docs/README.md). Para contribuir, l
 - [Validação de duplicidade com Jev](docs/09-validacao-duplicidade.md)
 - [Tags automáticas com DeepSeek](docs/10-tags-automaticas.md)
 - [Pesquisa inteligente com Jev](docs/11-pesquisa-inteligente.md)
+- [Importação e exportação do acervo](docs/14-importacao-exportacao.md)
 - [Convenções OKF](docs/06-convencoes-okf.md)

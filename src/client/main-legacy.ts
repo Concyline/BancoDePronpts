@@ -50,6 +50,13 @@ const editContentCount = queryElement<HTMLElement>("#edit-content-count");
 const editFormError = queryElement<HTMLElement>("#edit-form-error");
 const saveEditButton = queryElement<HTMLButtonElement>("#save-edit-prompt");
 const closeEditButton = queryElement<HTMLButtonElement>("#close-edit-prompt");
+const historyDialog = queryElement<HTMLDialogElement>("#history-dialog");
+const historyList = queryElement<HTMLOListElement>("#history-list");
+const historyPreview = queryElement<HTMLElement>("#history-preview");
+const historyFeedback = queryElement<HTMLElement>("#history-feedback");
+let historyPrompt: Prompt | null = null;
+let historyTrigger: HTMLButtonElement | null = null;
+let historySequence = 0;
 const cancelEditButton = queryElement<HTMLButtonElement>("#cancel-edit-prompt");
 const editRequiredFields = [...editForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[required]")];
 
@@ -175,7 +182,14 @@ function renderPrompt(prompt: Prompt): HTMLElement {
   deleteButton.title = "Excluir prompt";
   deleteButton.addEventListener("click", () => void deletePrompt(prompt, deleteButton));
 
-  actions.append(viewButton, copyButton, editButton, deleteButton);
+  const historyButton = element<HTMLButtonElement>("button", "action-button");
+  historyButton.type = "button";
+  historyButton.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>`;
+  historyButton.setAttribute("aria-label", `Histórico de versões do prompt ${prompt.title}`);
+  historyButton.title = "Histórico de versões";
+  historyButton.addEventListener("click", () => void openHistoryDialog(prompt, historyButton));
+
+  actions.append(viewButton, copyButton, editButton, historyButton, deleteButton);
   footer.append(actions);
   card.append(header);
   if (match?.source === "jev") card.append(relevanceBlock(prompt, match));
@@ -744,6 +758,110 @@ function openEditDialog(prompt: Prompt, trigger: HTMLButtonElement): void {
   setEditSubmitting(false);
   editDialog.showModal();
   editTitleField.focus();
+}
+
+interface VersionSummary {
+  version: number;
+  title: string;
+  category: string;
+  createdAt: number;
+  replacedAt: number;
+}
+
+interface VersionDetail extends VersionSummary {
+  description: string;
+  content: string;
+  tags: string[];
+}
+
+async function openHistoryDialog(prompt: Prompt, trigger: HTMLButtonElement): Promise<void> {
+  historyPrompt = prompt;
+  historyTrigger = trigger;
+  const sequence = ++historySequence;
+  historyList.replaceChildren();
+  historyPreview.hidden = true;
+  historyPreview.replaceChildren();
+  historyFeedback.textContent = "Carregando histórico…";
+  historyDialog.showModal();
+  queryElement<HTMLButtonElement>("#close-history-dialog").focus();
+  try {
+    const { items } = await apiRequest<{ items: VersionSummary[] }>(
+      `/api/prompts/${encodeURIComponent(prompt.id)}/versions`,
+    );
+    if (sequence !== historySequence) return;
+    if (items.length === 0) {
+      historyFeedback.textContent = "Este prompt ainda não foi editado; não há versões anteriores.";
+      return;
+    }
+    historyFeedback.textContent = `${items.length} versão(ões) anterior(es). Selecione uma para ver o conteúdo.`;
+    items.forEach((item) => {
+      const entry = element<HTMLLIElement>("li");
+      const button = element<HTMLButtonElement>("button", "history-item");
+      button.type = "button";
+      button.append(
+        element<HTMLSpanElement>("span", "history-version", `Versão ${item.version}`),
+        element<HTMLSpanElement>("span", "history-title", `${item.title} · ${item.category}`),
+        element<HTMLSpanElement>("span", "history-date", `Substituída em ${formatDate(item.replacedAt)}`),
+      );
+      button.addEventListener("click", () => void showVersion(item.version, button));
+      entry.append(button);
+      historyList.append(entry);
+    });
+  } catch (error) {
+    if (sequence !== historySequence) return;
+    historyFeedback.textContent = error instanceof Error ? error.message : "Não foi possível carregar o histórico.";
+  }
+}
+
+async function showVersion(version: number, button: HTMLButtonElement): Promise<void> {
+  const prompt = historyPrompt;
+  if (!prompt) return;
+  historyList.querySelectorAll(".history-item").forEach((item) => item.removeAttribute("aria-current"));
+  button.setAttribute("aria-current", "true");
+  try {
+    const { item } = await apiRequest<{ item: VersionDetail }>(
+      `/api/prompts/${encodeURIComponent(prompt.id)}/versions/${version}`,
+    );
+    const heading = element<HTMLElement>("h3", undefined, `Versão ${item.version}: ${item.title}`);
+    heading.tabIndex = -1;
+    const meta = element<HTMLElement>(
+      "p",
+      "history-meta",
+      `${item.category} · ${item.tags.join(", ") || "sem tags"} · válida de ${formatDate(item.createdAt)} a ${formatDate(item.replacedAt)}`,
+    );
+    const description = element<HTMLElement>("p", "history-meta", item.description || "Sem descrição.");
+    const content = element<HTMLPreElement>("pre", "history-content", item.content);
+    const restoreButton = element<HTMLButtonElement>("button", "button button-primary", "Restaurar esta versão");
+    restoreButton.type = "button";
+    restoreButton.addEventListener("click", () => void restoreVersion(prompt, item, restoreButton));
+    historyPreview.replaceChildren(heading, meta, description, content, restoreButton);
+    historyPreview.hidden = false;
+    heading.focus();
+  } catch (error) {
+    showToast(toast, error instanceof Error ? error.message : "Não foi possível abrir a versão.", "error");
+  }
+}
+
+async function restoreVersion(prompt: Prompt, version: VersionDetail, button: HTMLButtonElement): Promise<void> {
+  const confirmed = await confirmAction({
+    title: "Restaurar esta versão?",
+    message: `O conteúdo atual de “${prompt.title}” vira uma nova versão no histórico e a versão ${version.version} volta a valer.`,
+    confirmLabel: "Restaurar versão",
+  });
+  if (!confirmed) return;
+  button.disabled = true;
+  try {
+    await apiRequest<{ item: Prompt }>(
+      `/api/prompts/${encodeURIComponent(prompt.id)}/versions/${version.version}/restore`,
+      { method: "POST" },
+    );
+    showToast(toast, `Versão ${version.version} restaurada.`);
+    if (historyDialog.open) historyDialog.close();
+    await Promise.all([loadPrompts(true), loadSummary(), loadFacets()]);
+  } catch (error) {
+    button.disabled = false;
+    showToast(toast, error instanceof Error ? error.message : "Falha ao restaurar a versão.", "error");
+  }
 }
 
 function closeEditDialog(): void {
@@ -1329,6 +1447,19 @@ editDialog.addEventListener("close", () => {
   const trigger = editTrigger;
   editTrigger = null;
   editingPrompt = null;
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  else libraryTitle.focus({ preventScroll: true });
+});
+
+queryElement<HTMLButtonElement>("#close-history-dialog").addEventListener("click", () => historyDialog.close());
+historyDialog.addEventListener("click", (event) => {
+  if (event.target === historyDialog) historyDialog.close();
+});
+historyDialog.addEventListener("close", () => {
+  historySequence++;
+  const trigger = historyTrigger;
+  historyTrigger = null;
+  historyPrompt = null;
   if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   else libraryTitle.focus({ preventScroll: true });
 });

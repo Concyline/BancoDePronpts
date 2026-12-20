@@ -4,7 +4,7 @@ title: "Visão geral e escopo"
 description: "Objetivos, público, limites e critérios da versão com CRUD, edição e lixeira."
 status: "active"
 created: "2026-11-27"
-updated: "2026-12-18"
+updated: "2026-12-20"
 ---
 
 # Visão geral e escopo
@@ -24,20 +24,13 @@ Oferecer uma biblioteca aberta para cadastrar, consultar, editar e excluir promp
 3. Biblioteca pública com pesquisa semântica e paginação.
 4. Cadastro de prompts com validação de duplicidade exata e semântica.
 5. Tags automáticas geradas por DeepSeek V4.1 Flash 1017.
-6. Visualização, cópia, edição e exclusão lógica de prompts.
+6. Visualização, cópia, edição e exclusão lógica de prompts, com histórico de versões e restauração de versões anteriores.
 7. Persistência no Turso.
-8. Painel administrativo com lixeira, restauração, exclusão definitiva e alerta de exclusões públicas em massa.
+8. Painel administrativo com lixeira, restauração, exclusão definitiva, alerta de exclusões públicas em massa e importação/exportação do acervo.
 9. Trilha de auditoria.
 10. Interface montada com React 19 sobre o cliente TypeScript original.
 11. Servidor Bun, API Vercel, build e testes.
 12. Documentação OKF.
-
-## Próximas entregas
-
-Itens que saíram de "fora de escopo" e entram nas próximas etapas do [roadmap](05-roadmap.md):
-
-- Importação e exportação do acervo, que também servem de base para o backup.
-- Versionamento e histórico de versões do conteúdo.
 
 ## Fora de escopo
 
