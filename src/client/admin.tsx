@@ -32,6 +32,13 @@ const markup = `<a class="skip-link" href="#admin-conteudo">Pular para o conteú
         <div class="admin-list" id="admin-list" aria-labelledby="admin-list-heading" aria-busy="true"></div>
         <div class="library-actions"><button class="button button-secondary" id="admin-load-more" type="button" hidden>Carregar mais</button></div>
 
+        <section class="audit-section portability-section" aria-labelledby="portability-title"><div class="audit-heading"><div><p class="eyebrow">Backup</p><h2 id="portability-title">Importar e exportar</h2></div></div>
+          <div class="portability-grid">
+            <div class="portability-card"><h3>Exportar acervo</h3><p>Baixe os prompts para guardar uma cópia ou levar para outro ambiente.</p><label for="export-status">Incluir<select id="export-status"><option value="active">Somente ativos</option><option value="all">Ativos e lixeira</option></select></label><div class="portability-actions"><button class="button button-secondary" id="export-json" type="button">Baixar JSON</button><button class="button button-quiet" id="export-markdown" type="button">Baixar Markdown</button></div></div>
+            <div class="portability-card"><h3>Importar prompts</h3><p>Envie um arquivo JSON exportado por este painel, com até 200 prompts. Conteúdos que já existem são ignorados.</p><label for="import-file">Arquivo JSON<input id="import-file" type="file" accept="application/json,.json" /></label><p class="library-feedback" id="import-result" role="status" aria-live="polite"></p><div class="portability-actions"><button class="button button-primary" id="import-submit" type="button" disabled>Importar prompts</button></div></div>
+          </div>
+        </section>
+
         <section class="audit-section" aria-labelledby="audit-title"><div class="audit-heading"><div><p class="eyebrow">Transparência</p><h2 id="audit-title">Atividade recente</h2></div><button class="button button-quiet" id="refresh-audit" type="button">Atualizar</button></div><div class="audit-list" id="audit-list"></div></section>
       </section>
     </main>

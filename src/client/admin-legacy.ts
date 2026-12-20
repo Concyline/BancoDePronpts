@@ -389,6 +389,126 @@ massDeletionRestore.addEventListener("click", async () => {
   }
 });
 
+interface ImportIssue {
+  index: number;
+  title: string;
+  reason: string;
+}
+
+interface ImportResult {
+  dryRun: boolean;
+  ready: number;
+  created: number;
+  skipped: ImportIssue[];
+  invalid: ImportIssue[];
+}
+
+const exportStatus = queryElement<HTMLSelectElement>("#export-status");
+const importFile = queryElement<HTMLInputElement>("#import-file");
+const importResult = queryElement<HTMLElement>("#import-result");
+const importSubmit = queryElement<HTMLButtonElement>("#import-submit");
+let importPayload: unknown = null;
+
+async function downloadExport(format: "json" | "markdown", button: HTMLButtonElement): Promise<void> {
+  if (!adminKey) return;
+  button.disabled = true;
+  try {
+    const response = await fetch(
+      `/api/admin/export?format=${format}&status=${encodeURIComponent(exportStatus.value)}`,
+      { headers: { Authorization: `Bearer ${adminKey}` } },
+    );
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      throw new Error(payload.error ?? `Falha na exportação (${response.status}).`);
+    }
+    const disposition = response.headers.get("Content-Disposition") ?? "";
+    const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `banco-de-prompts.${format === "json" ? "json" : "md"}`;
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(toast, "Exportação concluída.");
+  } catch (error) {
+    showToast(toast, error instanceof Error ? error.message : "Falha na exportação.", "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function describeImport(result: ImportResult): string {
+  const parts = [
+    result.dryRun ? `${result.ready} prompt(s) prontos para importar` : `${result.created} prompt(s) importado(s)`,
+  ];
+  if (result.skipped.length > 0) parts.push(`${result.skipped.length} ignorado(s) por já existirem`);
+  if (result.invalid.length > 0) {
+    const first = result.invalid[0];
+    parts.push(
+      `${result.invalid.length} inválido(s)` +
+        (first ? ` (ex.: item ${first.index + 1}, “${first.title}”: ${first.reason})` : ""),
+    );
+  }
+  return `${parts.join(", ")}.`;
+}
+
+importFile.addEventListener("change", async () => {
+  importPayload = null;
+  importSubmit.disabled = true;
+  importResult.textContent = "";
+  const file = importFile.files?.[0];
+  if (!file) return;
+  try {
+    importPayload = JSON.parse(await file.text()) as unknown;
+  } catch {
+    importResult.textContent = "O arquivo não é um JSON válido.";
+    return;
+  }
+  importResult.textContent = "Verificando o arquivo…";
+  try {
+    const preview = await adminRequest<ImportResult>("/api/admin/import?dryRun=true", {
+      method: "POST",
+      body: importPayload,
+    });
+    importResult.textContent = describeImport(preview);
+    importSubmit.disabled = preview.ready === 0;
+  } catch (error) {
+    importPayload = null;
+    importResult.textContent = error instanceof Error ? error.message : "Não foi possível ler o arquivo.";
+  }
+});
+
+importSubmit.addEventListener("click", async () => {
+  if (importPayload === null) return;
+  const confirmed = await confirmAction({
+    title: "Importar prompts?",
+    message: "Os prompts prontos serão cadastrados como ativos e cada cadastro ficará registrado na auditoria.",
+    confirmLabel: "Importar",
+  });
+  if (!confirmed) return;
+  importSubmit.disabled = true;
+  try {
+    const result = await adminRequest<ImportResult>("/api/admin/import", { method: "POST", body: importPayload });
+    importResult.textContent = describeImport(result);
+    showToast(toast, `${result.created} prompt(s) importado(s).`);
+    importPayload = null;
+    importFile.value = "";
+    await Promise.all([loadPrompts(true), loadStats(), loadAudit()]);
+  } catch (error) {
+    importSubmit.disabled = false;
+    showToast(toast, error instanceof Error ? error.message : "Falha na importação.", "error");
+  }
+});
+
+queryElement<HTMLButtonElement>("#export-json").addEventListener("click", (event) => {
+  void downloadExport("json", event.currentTarget as HTMLButtonElement);
+});
+queryElement<HTMLButtonElement>("#export-markdown").addEventListener("click", (event) => {
+  void downloadExport("markdown", event.currentTarget as HTMLButtonElement);
+});
+
 async function restorePrompt(prompt: Prompt, button: HTMLButtonElement): Promise<void> {
   button.disabled = true;
   try {
