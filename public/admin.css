@@ -330,6 +330,10 @@
   display: none;
 }
 
+@media (forced-colors: active) {
+  .admin-alert { border: 2px solid CanvasText; }
+}
+
 .admin-alert h2 {
   margin: 0 0 6px;
   color: var(--danger-text);
@@ -397,8 +401,14 @@
 .portability-card select:focus-visible,
 .portability-card input[type="file"]:focus-visible {
   border-color: var(--focus);
-  outline: none;
-  box-shadow: 0 0 0 1px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.portability-card input[type="file"][aria-invalid="true"] {
+  border-color: var(--danger-border);
+  border-width: 2px;
 }
 
 .portability-actions {

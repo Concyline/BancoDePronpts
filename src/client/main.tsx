@@ -201,7 +201,7 @@ const markup = `<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
         </header>
         <p class="duplicate-dialog-message" id="history-dialog-description">Cada edição guarda a versão anterior do prompt. Restaurar uma versão também é uma edição pública e fica registrado na auditoria.</p>
         <p class="library-feedback" id="history-feedback" role="status" aria-live="polite"></p>
-        <ol class="history-list" id="history-list"></ol>
+        <ol class="history-list" id="history-list" aria-label="Versões anteriores do prompt"></ol>
         <div class="history-preview" id="history-preview" hidden></div>
       </section>
     </dialog>

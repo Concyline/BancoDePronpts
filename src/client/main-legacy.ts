@@ -57,6 +57,7 @@ const historyFeedback = queryElement<HTMLElement>("#history-feedback");
 let historyPrompt: Prompt | null = null;
 let historyTrigger: HTMLButtonElement | null = null;
 let historySequence = 0;
+let versionSequence = 0;
 const cancelEditButton = queryElement<HTMLButtonElement>("#cancel-edit-prompt");
 const editRequiredFields = [...editForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[required]")];
 
@@ -779,6 +780,7 @@ async function openHistoryDialog(prompt: Prompt, trigger: HTMLButtonElement): Pr
   historyTrigger = trigger;
   const sequence = ++historySequence;
   historyList.replaceChildren();
+  historyList.setAttribute("aria-busy", "true");
   historyPreview.hidden = true;
   historyPreview.replaceChildren();
   historyFeedback.textContent = "Carregando histórico…";
@@ -810,18 +812,25 @@ async function openHistoryDialog(prompt: Prompt, trigger: HTMLButtonElement): Pr
   } catch (error) {
     if (sequence !== historySequence) return;
     historyFeedback.textContent = error instanceof Error ? error.message : "Não foi possível carregar o histórico.";
+  } finally {
+    if (sequence === historySequence) historyList.removeAttribute("aria-busy");
   }
 }
 
 async function showVersion(version: number, button: HTMLButtonElement): Promise<void> {
   const prompt = historyPrompt;
   if (!prompt) return;
+  const sequence = historySequence;
+  const request = ++versionSequence;
   historyList.querySelectorAll(".history-item").forEach((item) => item.removeAttribute("aria-current"));
   button.setAttribute("aria-current", "true");
+  historyFeedback.textContent = `Carregando a versão ${version}…`;
   try {
     const { item } = await apiRequest<{ item: VersionDetail }>(
       `/api/prompts/${encodeURIComponent(prompt.id)}/versions/${version}`,
     );
+    if (sequence !== historySequence || request !== versionSequence) return;
+    historyFeedback.textContent = `Versão ${version} em exibição abaixo da lista.`;
     const heading = element<HTMLElement>("h3", undefined, `Versão ${item.version}: ${item.title}`);
     heading.tabIndex = -1;
     const meta = element<HTMLElement>(
@@ -838,7 +847,8 @@ async function showVersion(version: number, button: HTMLButtonElement): Promise<
     historyPreview.hidden = false;
     heading.focus();
   } catch (error) {
-    showToast(toast, error instanceof Error ? error.message : "Não foi possível abrir a versão.", "error");
+    if (sequence !== historySequence || request !== versionSequence) return;
+    historyFeedback.textContent = error instanceof Error ? error.message : "Não foi possível abrir a versão.";
   }
 }
 
@@ -860,7 +870,13 @@ async function restoreVersion(prompt: Prompt, version: VersionDetail, button: HT
     await Promise.all([loadPrompts(true), loadSummary(), loadFacets()]);
   } catch (error) {
     button.disabled = false;
-    showToast(toast, error instanceof Error ? error.message : "Falha ao restaurar a versão.", "error");
+    const message = error instanceof Error ? error.message : "Falha ao restaurar a versão.";
+    if (historyDialog.open) {
+      historyFeedback.textContent = message;
+      button.focus();
+    } else {
+      showToast(toast, message, "error");
+    }
   }
 }
 

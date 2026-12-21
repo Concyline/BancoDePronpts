@@ -2796,6 +2796,20 @@ button, input, textarea, select { font: inherit; font-size: 1rem; }
   border-color: var(--focus);
 }
 
+/* A versão selecionada não depende só da cor: borda lateral grossa e marcador textual. */
+.history-item[aria-current="true"] {
+  border-left-width: 4px;
+}
+
+.history-item[aria-current="true"] .history-version::after {
+  content: " · em exibição";
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .history-item[aria-current="true"] { border-color: Highlight; }
+}
+
 .history-item:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

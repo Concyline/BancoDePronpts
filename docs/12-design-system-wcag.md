@@ -4,7 +4,7 @@ title: "Design system e metas de acessibilidade WCAG 2.2 AAA"
 description: "Diretrizes visuais, contraste verificado, evidências automatizadas e limites de conformidade."
 status: "active"
 created: "2026-11-27"
-updated: "2026-11-27"
+updated: "2026-12-20"
 ---
 
 # Design system e metas de acessibilidade WCAG 2.2 AAA
@@ -109,6 +109,18 @@ O comando `design:audit` utiliza Playwright com Microsoft Edge e axe-core para v
 - Hierarquia de cabeçalhos por estado no painel, filtrando elementos visíveis.
 - Capturas e relatório JSON no diretório temporário do harness.
 - Limitações explícitas: zoom de viewport real, leitor de tela físico e fluxos de escrita não são executados.
+
+## Telas novas da Etapa 5 e 6
+
+Revisão das telas criadas depois da auditoria original, contra os princípios acima:
+
+| Tela | Ajuste |
+| --- | --- |
+| Alerta de exclusão em massa (admin) | `role="alert"` com `aria-describedby` na mensagem: o aviso é anunciado ao aparecer; borda de `2 px` em `forced-colors`. |
+| Importar e exportar (admin) | Foco com contorno de `2 px` sem halo nos campos; arquivo com `aria-describedby` para a ajuda e o resultado; `aria-invalid` quando o JSON é inválido ou não tem itens prontos; erro de importação também no texto da seção; `aria-busy` no botão durante o download. |
+| Histórico de versões (público) | Lista com nome acessível e `aria-busy` durante o carregamento; versão selecionada indicada também por borda lateral e pelo texto "em exibição", não só por cor; erros mostrados dentro do diálogo (o toast fica fora do diálogo modal); respostas antigas são descartadas quando outra versão é escolhida. |
+
+Pendente: incluir essas telas no `design:audit` (exige Playwright com Microsoft Edge) e testá-las com leitor de tela físico.
 
 ## Limite de conformidade
 
